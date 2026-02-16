@@ -45,6 +45,7 @@ except Exception as e:
     print(f"[WARN] Could not load .env file: {e}")
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Response, File, Form, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
@@ -61,13 +62,32 @@ from mdsa.config.ports import MDSA_DASHBOARD_PORT
 from mdsa.domains.registry import DomainRegistry
 from mdsa.models.loader import ModelLoader
 from mdsa.memory.dual_rag import DualRAG
+# Legacy auth (to be deprecated - used temporarily for decorators)
 from mdsa.auth import (
+    require_auth,
+    require_admin
+)
+
+# Database-backed auth (v2.0.0)
+from mdsa.auth.secure_auth import (
     create_access_token,
     authenticate_user,
-    get_current_user_from_cookie,
-    require_auth,
-    require_admin,
-    session_manager
+    get_current_user,
+    create_session,
+    revoke_session
+)
+from mdsa.core.db.connection import get_session
+from mdsa.core.db.models import User, Session as DBSession
+from mdsa.core.db.init import get_db_session
+from sqlalchemy.orm import Session as SQLSession
+from fastapi import Depends
+
+# Rate limiting
+from mdsa.core.rate_limit import (
+    login_rate_limit,
+    api_rate_limit,
+    upload_rate_limit,
+    query_rate_limit
 )
 
 # Initialize logger
@@ -85,6 +105,75 @@ BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
+# Rate limit error handler
+@app.exception_handler(429)
+async def rate_limit_handler(request: Request, exc: HTTPException):
+    """Handle rate limit errors with user-friendly messages."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "error": "rate_limit_exceeded",
+            "message": "Too many requests. Please slow down.",
+            "retry_after": exc.headers.get("Retry-After", 60)
+        },
+        headers=exc.headers
+    )
+
+# CORS configuration
+def configure_cors(app: FastAPI):
+    """Configure CORS based on environment.
+
+    In production: Uses MDSA_CORS_ORIGINS environment variable
+    In development: Allows localhost ports (3000, 8000, 9000)
+    """
+    from mdsa.core.config import get_config
+    import os
+
+    config = get_config()
+
+    # Get origins from environment
+    origins_env = os.getenv("MDSA_CORS_ORIGINS", "")
+
+    if config.env == "production":
+        # Production: Strict CORS
+        if not origins_env:
+            logger.warning("Production but MDSA_CORS_ORIGINS not set!")
+            origins = []
+        else:
+            origins = [o.strip() for o in origins_env.split(",")]
+    else:
+        # Development: Permissive localhost
+        origins = [
+            "http://localhost:3000",
+            "http://localhost:8000",
+            "http://localhost:9000",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:8000",
+            "http://127.0.0.1:9000",
+        ] if not origins_env else [o.strip() for o in origins_env.split(",")]
+
+    # Allow all in dev if wildcard
+    allow_all = config.env == "development" and "*" in origins_env
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"] if allow_all else origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
+        expose_headers=["X-RateLimit-Limit", "X-RateLimit-Remaining"],
+        max_age=600  # Cache preflight for 10 minutes
+    )
+
+    logger.info(f"CORS configured: {len(origins)} origins allowed")
+
+# Apply CORS
+configure_cors(app)
+
+# Load configuration
+from mdsa.core.config import get_config
+app_config = get_config()
+
 # Global MDSA instance (will be initialized on startup)
 mdsa_orchestrator: Optional[TinyBERTOrchestrator] = None
 domain_registry: Optional[DomainRegistry] = None
@@ -93,7 +182,7 @@ dual_rag: Optional[DualRAG] = None
 
 # Request history storage
 request_history: List[Dict] = []
-MAX_HISTORY = 1000
+MAX_HISTORY = app_config.orchestrator.max_request_history
 
 # Track connection errors to avoid log flooding (only log once per endpoint)
 _connection_errors_logged: set = set()
@@ -103,7 +192,7 @@ from functools import lru_cache
 import hashlib
 
 response_cache: Dict[str, Dict] = {}
-CACHE_MAX_SIZE = 100
+CACHE_MAX_SIZE = app_config.orchestrator.max_cache_size
 
 def cache_key(query: str, context: Optional[Dict] = None) -> str:
     """Generate cache key from query and context"""
@@ -168,10 +257,17 @@ async def startup_event():
     print("="*60)
 
     try:
+        # Initialize database (v2.0.0)
+        print("[INIT] Initializing database...")
+        from mdsa.core.db.init import init_database, create_default_admin
+        engine = init_database()
+        create_default_admin(engine)
+        print("[OK] Database initialized")
+
         # Initialize orchestrator (it creates its own internal components)
         mdsa_orchestrator = TinyBERTOrchestrator(
             enable_reasoning=True,
-            complexity_threshold=0.3
+            complexity_threshold=app_config.orchestrator.complexity_threshold
         )
 
         # Access orchestrator's internal components for API endpoints
@@ -332,13 +428,23 @@ async def login_page(request: Request):
 
 
 @app.post("/api/auth/login", response_model=LoginResponse)
-async def login(login_request: LoginRequest, response: Response):
+@login_rate_limit()
+async def login(
+    login_request: LoginRequest,
+    response: Response,
+    db: SQLSession = Depends(get_db_session)
+):
     """
-    Authenticate user and create session.
+    Authenticate user with database and create session.
 
     Returns JWT token in response body and sets HTTP-only cookie.
     """
-    user = authenticate_user(login_request.username, login_request.password)
+    # Authenticate against database
+    user = authenticate_user(
+        login_request.username,
+        login_request.password,
+        db
+    )
 
     if not user:
         raise HTTPException(
@@ -347,17 +453,24 @@ async def login(login_request: LoginRequest, response: Response):
         )
 
     # Create JWT token
+    from datetime import timedelta
     access_token = create_access_token(
-        data={
-            "sub": user["username"],
-            "username": user["username"],
-            "role": user["role"],
-            "name": user["name"]
-        }
+        user_id=user['id'],
+        username=user['username'],
+        role=user['role'],
+        expires_delta=timedelta(hours=8)
     )
 
-    # Create session
-    session_manager.create_session(user["username"], access_token)
+    # Create session in database
+    from datetime import datetime
+    create_session(
+        user_id=user['id'],
+        token=access_token,
+        expires_at=datetime.utcnow() + timedelta(hours=8),
+        ip_address=None,
+        user_agent=None,
+        db=db
+    )
 
     # Set HTTP-only cookie
     response.set_cookie(
@@ -365,22 +478,30 @@ async def login(login_request: LoginRequest, response: Response):
         value=f"Bearer {access_token}",
         httponly=True,
         max_age=28800,  # 8 hours
-        samesite="lax"
+        samesite="lax",
+        secure=False  # Set True in production with HTTPS
     )
 
     return LoginResponse(
         access_token=access_token,
-        username=user["username"]
+        username=user['username']
     )
 
 
 @app.post("/api/auth/logout")
-async def logout(request: Request, response: Response):
-    """Logout user and invalidate session."""
-    user = get_current_user_from_cookie(request)
+async def logout(
+    request: Request,
+    response: Response,
+    db: SQLSession = Depends(get_db_session)
+):
+    """Logout user and revoke session in database."""
+    # Get token from cookie
+    token = request.cookies.get("access_token")
 
-    if user:
-        session_manager.invalidate_session(user.get("username"))
+    if token and token.startswith("Bearer "):
+        token = token[7:]  # Remove "Bearer " prefix
+        # Revoke session in database
+        revoke_session(token, db)
 
     # Clear cookie
     response.delete_cookie("access_token")
@@ -388,7 +509,102 @@ async def logout(request: Request, response: Response):
     return {"message": "Logged out successfully"}
 
 
+# ============================================================================
+# Database-backed Authentication Decorators (v2.0.0)
+# ============================================================================
+
+def require_auth_db(redirect_to_login: bool = True):
+    """Database-backed authentication decorator.
+
+    Validates JWT token and checks session in database.
+
+    Args:
+        redirect_to_login: If True, redirects to login on failure.
+                          If False, raises HTTPException.
+
+    Returns:
+        Decorated function with authentication
+    """
+    from functools import wraps
+
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(request: Request, *args, db: SQLSession = Depends(get_db_session), **kwargs):
+            # Get token from cookie
+            token = request.cookies.get("access_token")
+
+            if not token:
+                if redirect_to_login:
+                    return RedirectResponse(url="/login", status_code=302)
+                raise HTTPException(status_code=401, detail="Not authenticated")
+
+            # Remove "Bearer " prefix
+            if token.startswith("Bearer "):
+                token = token[7:]
+
+            # Validate token and get user from database
+            user = get_current_user(token, db)
+
+            if not user:
+                if redirect_to_login:
+                    return RedirectResponse(url="/login", status_code=302)
+                raise HTTPException(status_code=401, detail="Invalid session")
+
+            # Attach user to request state
+            request.state.user = user
+
+            # Call original function
+            return await func(request, *args, **kwargs)
+
+        return wrapper
+    return decorator
+
+
+def require_admin_db():
+    """Database-backed admin requirement decorator.
+
+    Validates user has admin role via database.
+
+    Returns:
+        Decorated function with admin check
+    """
+    from functools import wraps
+
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(request: Request, *args, db: SQLSession = Depends(get_db_session), **kwargs):
+            # Get token from cookie
+            token = request.cookies.get("access_token")
+
+            if not token:
+                raise HTTPException(status_code=401, detail="Not authenticated")
+
+            # Remove "Bearer " prefix
+            if token.startswith("Bearer "):
+                token = token[7:]
+
+            # Validate token and get user from database
+            user = get_current_user(token, db)
+
+            if not user or user.get("role") != "admin":
+                raise HTTPException(status_code=403, detail="Admin required")
+
+            # Attach user to request state
+            request.state.user = user
+
+            # Call original function
+            return await func(request, *args, **kwargs)
+
+        return wrapper
+    return decorator
+
+
+# ============================================================================
+# API Endpoints
+# ============================================================================
+
 @app.get("/api/auth/me")
+@api_rate_limit()
 async def get_current_user(request: Request):
     """Get current authenticated user info."""
     user = get_current_user_from_cookie(request)
@@ -435,6 +651,7 @@ async def admin_rag_page(request: Request):
 
 @app.get("/api/admin/rag/documents")
 @require_auth(redirect_to_login=False)
+@api_rate_limit()
 async def list_rag_documents(request: Request, source_filter: Optional[str] = None):
     """
     List all RAG documents from centralized RAG system (API endpoint)
@@ -514,6 +731,7 @@ async def list_rag_documents(request: Request, source_filter: Optional[str] = No
 
 @app.post("/api/admin/rag/upload")
 @require_admin()
+@upload_rate_limit()
 async def upload_rag_document(
     request: Request,
     file: UploadFile = File(...),
@@ -692,8 +910,8 @@ async def admin_models_page(request: Request):
 
     # Default config
     config = {
-        "reasoning_model": "microsoft/phi-2",
-        "complexity_threshold": 0.2,
+        "reasoning_model": app_config.orchestrator.reasoning_model,
+        "complexity_threshold": app_config.orchestrator.complexity_threshold,
         "enable_reasoning": True
     }
 
@@ -772,9 +990,9 @@ async def reset_model_config(request: Request):
     # Default configuration
     default_config = {
         "orchestration": {
-            "orchestrator_model": "google/bert_uncased_L-2_H-128_A-2",
-            "reasoning_model": "microsoft/phi-2",
-            "complexity_threshold": 0.2,
+            "orchestrator_model": app_config.orchestrator.orchestrator_model,
+            "reasoning_model": app_config.orchestrator.reasoning_model,
+            "complexity_threshold": app_config.orchestrator.complexity_threshold,
             "enable_reasoning": True
         },
         "domain_models": {}
@@ -961,6 +1179,7 @@ class ToolToggleRequest(BaseModel):
 
 @app.get("/api/admin/tools")
 @require_auth(redirect_to_login=False)
+@api_rate_limit()
 async def list_tools_api(request: Request):
     """List all tools from local manager AND registered apps (dynamic aggregation)"""
     from mdsa.tools import get_tool_manager
@@ -1187,6 +1406,7 @@ async def test_tool(request: Request, tool_id: str):
 # ============================================================================
 
 @app.get("/api/health")
+@api_rate_limit()
 async def health_check():
     """Health check endpoint"""
     return {
@@ -1203,6 +1423,7 @@ async def health_check():
 
 
 @app.get("/api/apps")
+@api_rate_limit()
 async def list_registered_apps():
     """List all registered MDSA applications"""
     from mdsa.core.app_registry import get_registry
@@ -1228,6 +1449,7 @@ async def list_registered_apps():
 
 
 @app.get("/api/domains")
+@api_rate_limit()
 async def list_domains():
     """List domains - prioritize running apps, then orchestrator, then config"""
     from pathlib import Path
@@ -1372,6 +1594,7 @@ async def list_domains():
 
 
 @app.get("/api/models")
+@api_rate_limit()
 async def list_models():
     """List all loaded models from all MDSA apps"""
     from mdsa.core.app_registry import get_registry
@@ -1512,6 +1735,7 @@ async def list_models():
 
 
 @app.get("/api/rag")
+@api_rate_limit()
 async def get_rag_stats():
     """Get RAG statistics - prioritize dashboard's own RAG, then registered apps"""
     global dual_rag
@@ -1584,6 +1808,7 @@ async def get_rag_stats():
 # ============================================================================
 
 @app.post("/api/rag/query")
+@query_rate_limit()
 async def query_rag(
     query: str,
     domain_id: str = "general",
@@ -1651,6 +1876,7 @@ async def query_rag(
 
 
 @app.get("/api/rag/documents/all")
+@api_rate_limit()
 async def get_all_rag_documents():
     """
     Get all RAG documents from the centralized system.
@@ -1697,6 +1923,7 @@ async def get_all_rag_documents():
 
 
 @app.get("/api/rag/stats")
+@api_rate_limit()
 async def get_centralized_rag_stats():
     """
     Get statistics from the centralized RAG system.
@@ -1735,6 +1962,7 @@ async def get_centralized_rag_stats():
 
 
 @app.get("/api/metrics")
+@api_rate_limit()
 async def get_metrics():
     """Get aggregated system metrics from all MDSA apps"""
     from mdsa.core.app_registry import get_registry
@@ -1827,6 +2055,7 @@ async def get_metrics():
 
 
 @app.get("/api/requests")
+@api_rate_limit()
 async def get_requests(limit: int = 100):
     """Get request history"""
     return {
@@ -1877,6 +2106,7 @@ async def track_request(tracking_data: Dict):
 
 
 @app.post("/api/query")
+@query_rate_limit()
 async def process_query(query_request: QueryRequest):
     """Process a query through MDSA with caching for performance"""
     if not mdsa_orchestrator:
@@ -1929,6 +2159,7 @@ async def process_query(query_request: QueryRequest):
 
 
 @app.get("/api/visualization-data")
+@api_rate_limit()
 async def get_visualization_data():
     """Get data formatted for D3.js visualizations"""
     if not mdsa_orchestrator:
@@ -2132,7 +2363,7 @@ if __name__ == "__main__":
 
     uvicorn.run(
         app,
-        host="0.0.0.0",
+        host=app_config.dashboard.host,
         port=port,
         log_level="info"
     )

@@ -23,11 +23,21 @@ REQUIRED_ENV_VARS = {
     'MDSA_JWT_SECRET': 'JWT signing secret',
 }
 
-def validate_environment():
+_validation_done = False
+_validation_warnings = []
+
+
+def validate_environment(raise_on_error: bool = False) -> bool:
     """
     Ensure all required environment variables are set with non-default values.
-    Exits the application if validation fails.
+
+    Args:
+        raise_on_error: If True, raises RuntimeError instead of exiting
+
+    Returns:
+        True if validation passes, False otherwise
     """
+    global _validation_done, _validation_warnings
     missing = []
     defaults = []
 
@@ -50,51 +60,83 @@ def validate_environment():
     if 'change-in-production' in encryption_key:
         defaults.append('MDSA_ENCRYPTION_KEY is using default value')
 
-    # Report errors
-    if missing or defaults:
-        print("\n" + "="*70)
-        print("[SECURITY] MDSA SECURITY CONFIGURATION ERROR")
-        print("="*70)
+    _validation_done = True
+    _validation_warnings = defaults
 
-        if missing:
-            print("\n[ERROR] Missing required environment variables:")
-            for var in missing:
-                print(f"   - {var}")
+    # Report errors only if there are missing vars
+    if missing:
+        error_msg = f"""
+======================================================================
+[SECURITY] MDSA SECURITY CONFIGURATION ERROR
+======================================================================
 
-        if defaults:
-            print("\n[WARNING] Using default/insecure values:")
-            for msg in defaults:
-                print(f"   - {msg}")
+[ERROR] Missing required environment variables:
+{chr(10).join(f'   - {var}' for var in missing)}
 
-        print("\n[ACTION REQUIRED]")
-        print("   1. Copy .env.example to .env in the project root")
-        print("   2. Set secure values for all required variables")
-        print("   3. Generate secrets with: openssl rand -hex 32")
-        print("   4. Set a strong admin password (min 12 characters)")
-        print("   5. Restart the MDSA dashboard")
-        print("\n[EXAMPLE]")
-        print("   export MDSA_ADMIN_PASSWORD='YourSecurePassword123!'")
-        print("   export MDSA_JWT_SECRET=$(openssl rand -hex 32)")
-        print("   export MDSA_ENCRYPTION_KEY=$(openssl rand -hex 32)")
-        print("="*70 + "\n")
+[ACTION REQUIRED]
+   1. Copy .env.example to .env in the project root
+   2. Set secure values for all required variables
+   3. Generate secrets with: openssl rand -hex 32
+   4. Set a strong admin password (min 12 characters)
+   5. Restart the MDSA dashboard
 
-        sys.exit(1)
+[EXAMPLE]
+   export MDSA_ADMIN_PASSWORD='YourSecurePassword123!'
+   export MDSA_JWT_SECRET=$(openssl rand -hex 32)
+   export MDSA_ENCRYPTION_KEY=$(openssl rand -hex 32)
+======================================================================
+"""
+        if raise_on_error:
+            raise RuntimeError(error_msg)
+        print(error_msg)
+        return False
 
-# Call validation on module import
-validate_environment()
+    return True
+
+
+def ensure_environment():
+    """
+    Ensure environment is validated before using auth functions.
+    Called lazily when auth functions are first used.
+    """
+    if not _validation_done:
+        if not validate_environment():
+            sys.exit(1)
+
+
+# NOTE: Validation is NOT called on import to allow library usage and testing.
+# It is called lazily when auth functions are actually used.
+# For dashboard startup, call validate_environment() explicitly.
 
 # =================================================================
 # JWT CONFIGURATION
 # =================================================================
 
-# Secret key for JWT (validated above - must be set)
-SECRET_KEY = os.getenv('MDSA_JWT_SECRET')
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480  # 8 hours
 
-# Admin credentials (validated above - must be set)
-DEFAULT_ADMIN_USERNAME = os.getenv('MDSA_ADMIN_USERNAME', 'admin')
-DEFAULT_ADMIN_PASSWORD = os.getenv('MDSA_ADMIN_PASSWORD')
+
+def _get_secret_key() -> str:
+    """Get JWT secret key, ensuring environment is validated."""
+    ensure_environment()
+    key = os.getenv('MDSA_JWT_SECRET')
+    if not key:
+        raise RuntimeError("MDSA_JWT_SECRET not set")
+    return key
+
+
+def _get_admin_credentials() -> tuple:
+    """Get admin username and password."""
+    ensure_environment()
+    username = os.getenv('MDSA_ADMIN_USERNAME', 'admin')
+    password = os.getenv('MDSA_ADMIN_PASSWORD')
+    return username, password
+
+
+# For backward compatibility (lazy evaluation)
+SECRET_KEY = None  # Will be set on first use
+DEFAULT_ADMIN_USERNAME = None
+DEFAULT_ADMIN_PASSWORD = None
 
 
 def hash_password(password: str) -> str:
@@ -151,7 +193,8 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    secret_key = _get_secret_key()
+    encoded_jwt = jwt.encode(to_encode, secret_key, algorithm=ALGORITHM)
 
     return encoded_jwt
 
@@ -167,7 +210,8 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
         Decoded token data if valid, None otherwise
     """
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        secret_key = _get_secret_key()
+        payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
         return payload
     except jwt.ExpiredSignatureError:
         return None
@@ -187,10 +231,12 @@ def authenticate_user(username: str, password: str) -> Optional[Dict[str, str]]:
         User data if authenticated, None otherwise
     """
     # Check against admin credentials from environment
-    if username == DEFAULT_ADMIN_USERNAME:
+    admin_username, admin_password = _get_admin_credentials()
+
+    if username == admin_username:
         # Simple comparison - for single admin user
         # In production, you would store bcrypt hashes in a database
-        if password == DEFAULT_ADMIN_PASSWORD:
+        if password == admin_password:
             return {
                 "username": username,
                 "role": "admin",

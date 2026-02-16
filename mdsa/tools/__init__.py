@@ -12,6 +12,12 @@ from .smart_executor import SmartToolExecutor
 from .manager import ToolIntegration, ToolManager, get_tool_manager
 from .encryption import encrypt_api_key, decrypt_api_key, get_encryption
 
+# App validation tool (v2.0)
+from .validate_app import validate_app, ValidationResult
+
+# User management (v2.0)
+from .user_management import create_user, list_users, reset_password
+
 __all__ = [
     # Framework tools (existing)
     'Tool',
@@ -24,5 +30,12 @@ __all__ = [
     'get_tool_manager',
     'encrypt_api_key',
     'decrypt_api_key',
-    'get_encryption'
+    'get_encryption',
+    # App validation (v2.0)
+    'validate_app',
+    'ValidationResult',
+    # User management (v2.0)
+    'create_user',
+    'list_users',
+    'reset_password'
 ]

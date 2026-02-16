@@ -238,3 +238,209 @@ def assert_success_result(result: Dict[str, Any]):
 
 # Export helper functions
 __all__ = ['assert_valid_result', 'assert_success_result']
+
+
+# ============================================================================
+# MDSA v2.0.0 Fixtures - Database, Auth, RAG, Validation
+# ============================================================================
+
+@pytest.fixture(scope="function")
+def test_db():
+    """
+    Create an in-memory SQLite database for testing.
+
+    Each test gets a fresh database that is destroyed after the test.
+    """
+    import os
+    os.environ["MDSA_DATABASE_URL"] = "sqlite:///:memory:"
+
+    # Reset global engine for fresh connection
+    from mdsa.core.db import connection
+    connection._engine = None
+    connection._SessionLocal = None
+
+    from mdsa.core.db import init_db, get_session
+    init_db()
+
+    session = get_session()
+    yield session
+    session.close()
+
+    # Reset for next test
+    connection._engine = None
+    connection._SessionLocal = None
+
+
+@pytest.fixture
+def test_user(test_db):
+    """Create a test user in the database."""
+    from mdsa.core.db.models import User
+    from mdsa.auth import secure_hash_password
+
+    user = User(
+        username="testuser",
+        email="test@mdsa.local",
+        password_hash=secure_hash_password("TestPass123!"),
+        role="user",
+        is_active=True
+    )
+    test_db.add(user)
+    test_db.commit()
+    test_db.refresh(user)
+    return user
+
+
+@pytest.fixture
+def admin_user(test_db):
+    """Create a test admin user in the database."""
+    from mdsa.core.db.models import User
+    from mdsa.auth import secure_hash_password
+
+    admin = User(
+        username="admin",
+        email="admin@mdsa.local",
+        password_hash=secure_hash_password("AdminPass123!"),
+        role="admin",
+        is_active=True
+    )
+    test_db.add(admin)
+    test_db.commit()
+    test_db.refresh(admin)
+    return admin
+
+
+@pytest.fixture
+def test_token(test_user):
+    """Create a valid JWT token for the test user."""
+    from mdsa.auth import secure_create_token
+    return secure_create_token(
+        user_id=test_user.id,
+        username=test_user.username,
+        role=test_user.role
+    )
+
+
+@pytest.fixture
+def admin_token(admin_user):
+    """Create a valid JWT token for the admin user."""
+    from mdsa.auth import secure_create_token
+    return secure_create_token(
+        user_id=admin_user.id,
+        username=admin_user.username,
+        role=admin_user.role
+    )
+
+
+@pytest.fixture
+def unified_rag(test_db):
+    """Create a UnifiedRAG instance for testing."""
+    try:
+        from mdsa.rag.unified_rag import UnifiedRAG
+        rag = UnifiedRAG(db_session=test_db)
+        yield rag
+    except ImportError:
+        pytest.skip("UnifiedRAG requires sentence-transformers and faiss")
+
+
+@pytest.fixture
+def sample_documents():
+    """Sample documents for RAG testing."""
+    return [
+        {
+            "content": "The MDSA Framework is a Multi-Domain Specialized Agent system.",
+            "metadata": {"source": "docs", "domain": "technical"},
+            "title": "MDSA Overview"
+        },
+        {
+            "content": "Investment portfolio management requires diversification.",
+            "metadata": {"source": "finance", "domain": "finance"},
+            "title": "Investment Guide"
+        },
+        {
+            "content": "Customer support should be responsive and helpful.",
+            "metadata": {"source": "support", "domain": "support"},
+            "title": "Support Guidelines"
+        }
+    ]
+
+
+@pytest.fixture
+def rate_limiter():
+    """Create a rate limiter for testing."""
+    from mdsa.core.rate_limit import RateLimiter
+    return RateLimiter(requests_per_minute=60, burst_size=10)
+
+
+@pytest.fixture
+def validation_models():
+    """Get validation Pydantic models for testing."""
+    from mdsa.core.validation import (
+        LoginRequest,
+        AppRegistration,
+        QueryRequest,
+        DocumentUpload
+    )
+    return {
+        "login": LoginRequest,
+        "app_registration": AppRegistration,
+        "query": QueryRequest,
+        "document": DocumentUpload
+    }
+
+
+# ============================================================================
+# Test App Fixtures
+# ============================================================================
+
+@pytest.fixture
+def mock_app_endpoint():
+    """Mock endpoint for testing app registration."""
+    return "http://localhost:8000"
+
+
+@pytest.fixture
+def registered_app(test_db, mock_app_endpoint):
+    """Create a registered test app in the database."""
+    from mdsa.core.db.models import App
+
+    app = App(
+        app_id="test_app",
+        app_name="Test Application",
+        framework="fastapi",
+        api_endpoint=mock_app_endpoint,
+        health_endpoint=f"{mock_app_endpoint}/api/health",
+        is_active=True,
+        health_status="healthy"
+    )
+    test_db.add(app)
+    test_db.commit()
+    test_db.refresh(app)
+    return app
+
+
+# ============================================================================
+# Exception Testing Helpers
+# ============================================================================
+
+def assert_mdsa_error(exc_type, code: str = None):
+    """Context manager to assert MDSA exceptions."""
+    from mdsa.core.exceptions import MDSAError
+    import contextlib
+
+    @contextlib.contextmanager
+    def _assert():
+        with pytest.raises(exc_type) as exc_info:
+            yield
+        if code:
+            assert exc_info.value.code == code
+        assert isinstance(exc_info.value, MDSAError)
+
+    return _assert()
+
+
+# Add to exports
+__all__.extend([
+    'test_db', 'test_user', 'admin_user', 'test_token', 'admin_token',
+    'unified_rag', 'sample_documents', 'rate_limiter', 'validation_models',
+    'mock_app_endpoint', 'registered_app', 'assert_mdsa_error'
+])

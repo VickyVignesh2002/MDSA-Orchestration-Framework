@@ -14,13 +14,13 @@ long_description = readme_file.read_text(encoding="utf-8") if readme_file.exists
 
 setup(
     name="mdsa",
-    version="1.0.6",
+    version="2.0.0",
     author="MDSA Team",
     author_email="your-email@example.com",
     description="Multi-Domain Small Language Model Agentic Orchestration Framework",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/yourusername/mdsa",
+    url="https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework",
     packages=find_packages(exclude=["tests", "tests.*", "docs"]),
     classifiers=[
         "Development Status :: 4 - Beta",
@@ -50,6 +50,7 @@ setup(
         "python-jose[cryptography]>=3.3.0",
         "cryptography>=41.0.0",
         "python-multipart>=0.0.6",
+        "sqlalchemy>=2.0.0",
         # RAG dependencies
         "chromadb>=0.4.0",
         "sentence-transformers>=2.2.0",

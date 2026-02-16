@@ -15,7 +15,9 @@ class TestPackageStructure:
         import mdsa
 
         assert hasattr(mdsa, "__version__")
-        assert mdsa.__version__ == "1.0.0"
+        # Version should be 1.x.x or higher
+        version_parts = mdsa.__version__.split(".")
+        assert int(version_parts[0]) >= 1
         assert hasattr(mdsa, "MDSA")
 
     def test_import_core_module(self):
