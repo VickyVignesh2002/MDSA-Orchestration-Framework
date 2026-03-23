@@ -16,6 +16,8 @@ Date: 2025-12-05
 """
 
 import logging
+import os
+import sys
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -25,25 +27,64 @@ import hashlib
 import json
 import uuid
 
+from mdsa.core.platform_compat import apply_windows_platform_patches
+
+apply_windows_platform_patches()
+
 # ChromaDB and embeddings
 try:
     import chromadb
     from chromadb.config import Settings
-    from sentence_transformers import SentenceTransformer
     CHROMADB_AVAILABLE = True
 except ImportError:
     CHROMADB_AVAILABLE = False
     chromadb = None
-    SentenceTransformer = None
+
+
+def _embedding_backend_enabled() -> bool:
+    """
+    Decide if sentence-transformers should be loaded.
+
+    On Python 3.13, some upstream stacks (torch/torchvision/transformers) are
+    unstable in many environments. We disable by default unless explicitly
+    forced, and keep in-memory RAG operational.
+    """
+    if os.getenv("MDSA_DISABLE_SENTENCE_TRANSFORMERS", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_SENTENCE_TRANSFORMERS", "").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
+
+
+def _chromadb_runtime_enabled() -> bool:
+    """Enable ChromaDB only on stable runtimes unless explicitly forced."""
+    if os.getenv("MDSA_DISABLE_CHROMADB", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_CHROMADB", "").lower() in {"1", "true", "yes"}
+    if sys.platform.startswith("win") and sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
 
 # Platform detection
 try:
-    from mdsa.config.platform_detector import get_vector_db_path, detect_platform_kb_path
+    from mdsa.config.platform_detector import (
+        get_vector_db_path,
+        detect_platform_kb_path,
+        create_rag_subdirectories,
+    )
     PLATFORM_DETECTOR_AVAILABLE = True
 except ImportError:
     PLATFORM_DETECTOR_AVAILABLE = False
     get_vector_db_path = None
     detect_platform_kb_path = None
+    create_rag_subdirectories = None
 
 logger = logging.getLogger(__name__)
 
@@ -515,9 +556,12 @@ class DualRAG:
         self.vector_db_path = None
 
         # Initialize ChromaDB if available
-        if CHROMADB_AVAILABLE and PLATFORM_DETECTOR_AVAILABLE:
+        if CHROMADB_AVAILABLE and PLATFORM_DETECTOR_AVAILABLE and _chromadb_runtime_enabled():
             try:
                 self.vector_db_path = get_vector_db_path()
+                kb_path = detect_platform_kb_path()
+                if create_rag_subdirectories and kb_path:
+                    create_rag_subdirectories(kb_path)
 
                 # Try to initialize ChromaDB with error recovery
                 try:
@@ -549,11 +593,24 @@ class DualRAG:
                     metadata={"description": "Global RAG documents (shared knowledge)"}
                 )
 
-                # Initialize embedding model
-                self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
-
                 logger.info(f"[RAG] ChromaDB initialized at: {self.vector_db_path}")
-                logger.info(f"[RAG] Embedding model loaded: all-MiniLM-L6-v2")
+
+                if _embedding_backend_enabled():
+                    try:
+                        from sentence_transformers import SentenceTransformer
+
+                        self.embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+                        logger.info("[RAG] Embedding model loaded: all-MiniLM-L6-v2")
+                    except Exception as model_error:
+                        logger.warning(
+                            f"[RAG] sentence-transformers unavailable ({type(model_error).__name__}): {model_error}"
+                        )
+                        logger.warning("[RAG] Continuing without vector embeddings (in-memory retrieval only)")
+                else:
+                    logger.warning(
+                        "[RAG] sentence-transformers disabled for this environment. "
+                        "Set MDSA_FORCE_SENTENCE_TRANSFORMERS=1 to override."
+                    )
 
                 # Load existing documents from disk
                 self._load_from_disk()
@@ -566,7 +623,9 @@ class DualRAG:
         else:
             missing = []
             if not CHROMADB_AVAILABLE:
-                missing.append("chromadb, sentence-transformers")
+                missing.append("chromadb")
+            elif not _chromadb_runtime_enabled():
+                missing.append("chromadb_runtime_disabled")
             if not PLATFORM_DETECTOR_AVAILABLE:
                 missing.append("platform_detector")
             logger.warning(f"[RAG] Missing dependencies: {', '.join(missing)}")

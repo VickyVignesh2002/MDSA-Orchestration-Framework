@@ -1,4 +1,4 @@
-"""Database initialization utilities for MDSA v2.0.0
+"""Database initialization utilities for MDSA v2.1.0
 
 This module provides utilities for initializing the database schema,
 creating default users, and managing database sessions.
@@ -7,12 +7,16 @@ creating default users, and managing database sessions.
 import os
 import logging
 from pathlib import Path
+from mdsa.core.platform_compat import apply_windows_platform_patches
+
+apply_windows_platform_patches()
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from typing import Generator
 
 from mdsa.core.db.models import Base, User
-from mdsa.auth.secure_auth import hash_password
+from mdsa.auth.secure_auth import hash_password, normalize_role, is_valid_role
 from mdsa.core.config import get_config
 
 logger = logging.getLogger(__name__)
@@ -59,6 +63,7 @@ def create_default_admin(engine):
     Credentials are loaded from environment variables:
     - MDSA_ADMIN_USERNAME (default: 'admin')
     - MDSA_ADMIN_PASSWORD (required)
+    - MDSA_BOOTSTRAP_ROLE (optional, default: 'admin')
 
     Args:
         engine: SQLAlchemy engine instance
@@ -70,15 +75,23 @@ def create_default_admin(engine):
     db = SessionLocal()
 
     try:
-        # Check if admin exists
-        admin = db.query(User).filter(User.role == 'admin').first()
-        if admin:
-            logger.info("Admin user already exists")
+        # Check if privileged user already exists
+        privileged_user = db.query(User).filter(User.role.in_(["owner", "admin"])).first()
+        if privileged_user:
+            logger.info("Privileged bootstrap user already exists")
             return
 
         # Get credentials from environment
         username = os.getenv('MDSA_ADMIN_USERNAME', 'admin')
         password = os.getenv('MDSA_ADMIN_PASSWORD')
+        requested_role = os.getenv("MDSA_BOOTSTRAP_ROLE", "admin")
+        bootstrap_role = normalize_role(requested_role)
+        if not is_valid_role(bootstrap_role):
+            logger.warning(
+                "Invalid MDSA_BOOTSTRAP_ROLE '%s'; defaulting to 'admin'",
+                requested_role,
+            )
+            bootstrap_role = "admin"
 
         if not password:
             raise RuntimeError(
@@ -91,13 +104,13 @@ def create_default_admin(engine):
             username=username,
             email=f"{username}@mdsa.local",
             password_hash=hash_password(password),
-            role='admin',
+            role=bootstrap_role,
             is_active=True
         )
 
         db.add(admin)
         db.commit()
-        logger.info(f"Admin user created: {username}")
+        logger.info(f"Bootstrap user created: {username} ({bootstrap_role})")
 
     except Exception as e:
         db.rollback()
@@ -121,9 +134,9 @@ def get_db_session() -> Generator[Session, None, None]:
     Yields:
         Session: SQLAlchemy session
     """
-    from mdsa.core.db.connection import SessionLocal
+    from mdsa.core.db.connection import get_session
 
-    db = SessionLocal()
+    db = get_session()
     try:
         yield db
     finally:
@@ -141,7 +154,9 @@ def check_database_health(engine) -> bool:
     """
     try:
         with engine.connect() as conn:
-            conn.execute("SELECT 1")
+            from sqlalchemy import text
+
+            conn.execute(text("SELECT 1"))
         return True
     except Exception as e:
         logger.error(f"Database health check failed: {e}")

@@ -10,7 +10,7 @@ Provides secure authentication with:
 Replaces the insecure plaintext password authentication.
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import os
@@ -21,6 +21,8 @@ from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, Tuple
 from pathlib import Path
 import json
+
+from mdsa.core.platform_compat import apply_windows_platform_patches
 
 try:
     import bcrypt
@@ -36,9 +38,91 @@ except ImportError:
     JWT_AVAILABLE = False
     logging.warning("PyJWT not installed. Run: pip install PyJWT")
 
+apply_windows_platform_patches()
+
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
+
+ROLE_ALIASES = {
+    "user": "analyst",
+}
+
+SUPPORTED_ROLES = {"owner", "admin", "analyst", "viewer"}
+ROLE_RANK = {
+    "viewer": 0,
+    "analyst": 1,
+    "admin": 2,
+    "owner": 3,
+}
+
+
+def normalize_role(role: str) -> str:
+    """
+    Normalize role labels to the v2.1 RBAC contract.
+
+    Legacy alias:
+    - user -> analyst
+    """
+    value = (role or "").strip().lower()
+    if not value:
+        return "viewer"
+    return ROLE_ALIASES.get(value, value)
+
+
+def is_valid_role(role: str) -> bool:
+    """Return True when role belongs to the supported RBAC set."""
+    return normalize_role(role) in SUPPORTED_ROLES
+
+
+def has_required_role(user_role: str, required_role: str) -> bool:
+    """
+    Return True if user_role satisfies required_role using role hierarchy.
+    """
+    normalized_user = normalize_role(user_role)
+    normalized_required = normalize_role(required_role)
+    if normalized_required not in ROLE_RANK:
+        return False
+    return ROLE_RANK.get(normalized_user, -1) >= ROLE_RANK[normalized_required]
+
+
+def has_any_role(user_role: str, required_roles: Tuple[str, ...]) -> bool:
+    """Return True if user role satisfies any role in required_roles."""
+    return any(has_required_role(user_role, role) for role in required_roles)
+
+
+# ============================================
+# PATH RESOLUTION
+# ============================================
+
+def _path_is_writable(path: Path) -> bool:
+    """Return True when the path can be created and written to."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".mdsa_secret_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+
+def _resolve_secret_dir() -> Path:
+    """Resolve a writable directory for secure secrets storage."""
+    candidates = []
+
+    env_dir = os.getenv("MDSA_DATA_DIR")
+    if env_dir:
+        candidates.append(Path(env_dir))
+
+    candidates.append(Path.home() / ".mdsa")
+    candidates.append(Path.cwd() / ".mdsa")
+
+    for candidate in candidates:
+        if _path_is_writable(candidate):
+            return candidate
+
+    return Path.cwd() / ".mdsa"
 
 
 # ============================================
@@ -54,7 +138,7 @@ class SecureSecrets:
     """
 
     def __init__(self, secrets_path: Optional[Path] = None):
-        self.secrets_path = secrets_path or (Path.home() / ".mdsa" / "secrets.json")
+        self.secrets_path = secrets_path or (_resolve_secret_dir() / "secrets.json")
         self._secrets: Dict[str, str] = {}
         self._load_or_generate()
 
@@ -180,7 +264,7 @@ def create_access_token(
     Args:
         user_id: User's database ID
         username: User's username
-        role: User's role (admin, user, viewer)
+        role: User's role (owner, admin, analyst, viewer)
         expires_delta: Token expiration time (default: 24 hours)
 
     Returns:
@@ -197,7 +281,7 @@ def create_access_token(
     payload = {
         "sub": username,
         "user_id": user_id,
-        "role": role,
+        "role": normalize_role(role),
         "exp": expire,
         "iat": datetime.utcnow(),
         "type": "access"
@@ -291,7 +375,9 @@ def authenticate_user(
     db.commit()
 
     logger.info(f"User authenticated: {username}")
-    return user.to_dict()
+    user_dict = user.to_dict()
+    user_dict["role"] = normalize_role(user_dict.get("role", "viewer"))
+    return user_dict
 
 
 def create_user(
@@ -308,7 +394,7 @@ def create_user(
         username: Unique username
         email: Unique email address
         password: Plain text password (will be hashed)
-        role: User role (admin, user, viewer)
+        role: User role (owner, admin, analyst, viewer)
         db: Database session
 
     Returns:
@@ -325,6 +411,11 @@ def create_user(
 
     if "@" not in email:
         return False, "Invalid email address", None
+
+    role = normalize_role(role)
+    if not is_valid_role(role):
+        valid_roles = ", ".join(sorted(SUPPORTED_ROLES))
+        return False, f"Invalid role '{role}'. Valid roles: {valid_roles}", None
 
     # Check for existing user
     existing = db.query(User).filter(
@@ -543,7 +634,9 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id).first()
 
     if user and user.is_active:
-        return user.to_dict()
+        user_dict = user.to_dict()
+        user_dict["role"] = normalize_role(user_dict.get("role", "viewer"))
+        return user_dict
 
     return None
 
@@ -561,7 +654,7 @@ def require_role(required_role: str):
     def decorator(func):
         def wrapper(*args, **kwargs):
             user = kwargs.get("user")
-            if not user or user.get("role") != required_role:
+            if not user or not has_required_role(user.get("role", ""), required_role):
                 from fastapi import HTTPException
                 raise HTTPException(status_code=403, detail="Insufficient permissions")
             return func(*args, **kwargs)

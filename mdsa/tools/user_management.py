@@ -11,7 +11,7 @@ Usage:
     python -m mdsa.tools.user_management reset-password --username admin
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import sys
@@ -37,22 +37,17 @@ def get_auth_functions():
     try:
         from mdsa.auth.secure_auth import hash_password, verify_password
         return hash_password, verify_password
-    except ImportError:
-        # Fallback to jwt_auth
-        try:
-            from mdsa.auth.jwt_auth import hash_password, verify_password
-            return hash_password, verify_password
-        except ImportError as e:
-            print(f"Error: Auth module not available: {e}")
-            print("Install with: pip install bcrypt")
-            sys.exit(1)
+    except ImportError as e:
+        print(f"Error: secure auth module not available: {e}")
+        print("Install with: pip install bcrypt")
+        sys.exit(1)
 
 
 def create_user(
     username: str,
     email: str,
     password: str,
-    role: str = "user",
+    role: str = "analyst",
     session=None
 ) -> bool:
     """
@@ -62,13 +57,14 @@ def create_user(
         username: Username (3-50 chars, alphanumeric + underscore)
         email: Email address
         password: Password (min 8 chars)
-        role: User role (admin, user, viewer)
+        role: User role (owner, admin, analyst, viewer)
         session: Database session (optional)
 
     Returns:
         True if created successfully
     """
     from mdsa.core.db.models import User
+    from mdsa.auth.secure_auth import normalize_role
 
     hash_password, _ = get_auth_functions()
 
@@ -90,6 +86,12 @@ def create_user(
     # Validate password
     if len(password) < 8:
         print("Error: Password must be at least 8 characters")
+        return False
+
+    role = normalize_role(role)
+    valid_roles = {"owner", "admin", "analyst", "viewer"}
+    if role not in valid_roles:
+        print(f"Error: Invalid role '{role}'. Valid roles: {', '.join(sorted(valid_roles))}")
         return False
 
     # Create user
@@ -310,7 +312,13 @@ Examples:
     create_user_parser.add_argument("-u", "--username", required=True, help="Username")
     create_user_parser.add_argument("-e", "--email", required=True, help="Email")
     create_user_parser.add_argument("-p", "--password", help="Password (prompted if not provided)")
-    create_user_parser.add_argument("-r", "--role", default="user", choices=["admin", "user", "viewer"], help="Role")
+    create_user_parser.add_argument(
+        "-r",
+        "--role",
+        default="analyst",
+        choices=["owner", "admin", "analyst", "viewer"],
+        help="Role",
+    )
 
     # list command
     list_parser = subparsers.add_parser("list", help="List all users")

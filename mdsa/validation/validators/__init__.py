@@ -1,7 +1,25 @@
 """
 MDSA Validators Submodule
 
-Contains validator implementations.
+Compatibility exports for validator implementations.
 """
 
-__all__ = []
+from ..pipeline import (
+    BaseValidator,
+    DomainPolicyValidator,
+    QuerySafetyValidator,
+    ResponseQualityValidator,
+    ValidationIssue,
+    ValidationPipeline,
+    ValidationResult,
+)
+
+__all__ = [
+    "BaseValidator",
+    "DomainPolicyValidator",
+    "QuerySafetyValidator",
+    "ResponseQualityValidator",
+    "ValidationIssue",
+    "ValidationPipeline",
+    "ValidationResult",
+]

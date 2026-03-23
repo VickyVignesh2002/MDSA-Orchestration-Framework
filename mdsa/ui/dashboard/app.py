@@ -62,19 +62,15 @@ from mdsa.config.ports import MDSA_DASHBOARD_PORT
 from mdsa.domains.registry import DomainRegistry
 from mdsa.models.loader import ModelLoader
 from mdsa.memory.dual_rag import DualRAG
-# Legacy auth (to be deprecated - used temporarily for decorators)
-from mdsa.auth import (
-    require_auth,
-    require_admin
-)
 
-# Database-backed auth (v2.0.0)
+# Database-backed auth (v2.1.0)
 from mdsa.auth.secure_auth import (
-    create_access_token,
-    authenticate_user,
-    get_current_user,
-    create_session,
-    revoke_session
+    create_access_token as secure_create_access_token,
+    authenticate_user as secure_authenticate_user,
+    get_current_user as secure_get_current_user,
+    create_session as secure_create_session,
+    revoke_session as secure_revoke_session,
+    has_required_role as secure_has_required_role,
 )
 from mdsa.core.db.connection import get_session
 from mdsa.core.db.models import User, Session as DBSession
@@ -89,6 +85,7 @@ from mdsa.core.rate_limit import (
     upload_rate_limit,
     query_rate_limit
 )
+from mdsa.audit import AuditLogger
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -193,6 +190,7 @@ import hashlib
 
 response_cache: Dict[str, Dict] = {}
 CACHE_MAX_SIZE = app_config.orchestrator.max_cache_size
+audit_logger = AuditLogger()
 
 def cache_key(query: str, context: Optional[Dict] = None) -> str:
     """Generate cache key from query and context"""
@@ -235,6 +233,125 @@ class LoginResponse(BaseModel):
     username: str
 
 
+class AgentDeclarationLoadRequest(BaseModel):
+    """Load agent declarations from a YAML/JSON path."""
+    file_path: str
+
+
+class MCPRegisterRequest(BaseModel):
+    """Register an MCP connector."""
+    name: str
+    endpoint: str
+    transport: str = "http"
+    auth_type: str = "none"
+    timeout_seconds: int = 3
+    metadata: Optional[Dict[str, Any]] = None
+
+
+def _get_request_token(request: Request) -> Optional[str]:
+    """Extract a bearer token from the request header or cookie."""
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[7:]
+
+    token = request.cookies.get("access_token")
+    if token and token.startswith("Bearer "):
+        return token[7:]
+    return token
+
+
+def _get_request_user(request: Request) -> Optional[Dict[str, Any]]:
+    """Return the authenticated user attached by the auth decorator."""
+    return getattr(request.state, "user", None)
+
+
+def require_auth_db(redirect_to_login: bool = True):
+    """Database-backed authentication decorator."""
+    from functools import wraps
+    import inspect
+
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(
+            request: Request,
+            *args,
+            **kwargs
+        ):
+            token = _get_request_token(request)
+
+            if not token:
+                if redirect_to_login:
+                    return RedirectResponse(url="/login", status_code=302)
+                raise HTTPException(status_code=401, detail="Not authenticated")
+
+            db = get_session()
+            try:
+                user = secure_get_current_user(token, db)
+                if not user:
+                    if redirect_to_login:
+                        return RedirectResponse(url="/login", status_code=302)
+                    raise HTTPException(status_code=401, detail="Invalid session")
+
+                request.state.user = user
+                expects_request = False
+                try:
+                    parameters = list(inspect.signature(func).parameters.values())
+                    expects_request = bool(parameters) and parameters[0].name == "request"
+                except (TypeError, ValueError):
+                    expects_request = False
+
+                if expects_request:
+                    return await func(request, *args, **kwargs)
+                return await func(*args, **kwargs)
+            finally:
+                db.close()
+
+        return wrapper
+
+    return decorator
+
+
+def require_admin_db():
+    """Database-backed privileged requirement decorator (admin/owner)."""
+    from functools import wraps
+    import inspect
+
+    def decorator(func):
+        @wraps(func)
+        async def wrapper(
+            request: Request,
+            *args,
+            **kwargs
+        ):
+            token = _get_request_token(request)
+            if not token:
+                raise HTTPException(status_code=401, detail="Not authenticated")
+
+            db = get_session()
+            try:
+                user = secure_get_current_user(token, db)
+                if not user or not secure_has_required_role(user.get("role", ""), "admin"):
+                    raise HTTPException(status_code=403, detail="Privileged role required")
+
+                request.state.user = user
+                expects_request = False
+                try:
+                    parameters = list(inspect.signature(func).parameters.values())
+                    expects_request = bool(parameters) and parameters[0].name == "request"
+                except (TypeError, ValueError):
+                    expects_request = False
+
+                if expects_request:
+                    return await func(request, *args, **kwargs)
+                return await func(*args, **kwargs)
+            finally:
+                db.close()
+
+        return wrapper
+
+    return decorator
+
+
 # ============================================================================
 # Startup/Shutdown Events
 # ============================================================================
@@ -257,7 +374,7 @@ async def startup_event():
     print("="*60)
 
     try:
-        # Initialize database (v2.0.0)
+        # Initialize database (v2.1.0)
         print("[INIT] Initializing database...")
         from mdsa.core.db.init import init_database, create_default_admin
         engine = init_database()
@@ -273,8 +390,12 @@ async def startup_event():
         # Access orchestrator's internal components for API endpoints
         domain_registry = mdsa_orchestrator.domains  # Access internal domain registry
 
-        # Initialize DualRAG system for document management
-        dual_rag = DualRAG(max_global_docs=10000, max_local_docs=1000)
+        # Reuse orchestrator RAG backend to keep local/global retrieval unified.
+        dual_rag = mdsa_orchestrator.dual_rag
+        if dual_rag is None:
+            dual_rag = DualRAG(max_global_docs=10000, max_local_docs=1000)
+            mdsa_orchestrator.dual_rag = dual_rag
+            mdsa_orchestrator.enable_rag = True
 
         # RAG system initialized - documents will be loaded from registered apps
         # or uploaded via the dashboard. No pre-loaded knowledge base.
@@ -297,6 +418,14 @@ async def startup_event():
 async def shutdown_event():
     """Cleanup on shutdown"""
     print("\nShutting down MDSA Dashboard...")
+    try:
+        from mdsa.core.db import connection as db_connection
+        if db_connection._engine is not None:
+            db_connection._engine.dispose()
+            db_connection._engine = None
+            db_connection._SessionLocal = None
+    except Exception as exc:
+        logger.debug("Database cleanup during shutdown failed: %s", exc)
 
 
 # ============================================================================
@@ -356,10 +485,10 @@ async def welcome_page(request: Request):
 
 
 @app.get("/admin/monitor", response_class=HTMLResponse)
-@require_auth()
+@require_admin_db()
 async def admin_monitor_page(request: Request):
     """Real-time monitoring dashboard with visualizations (admin)"""
-    user = get_current_user_from_cookie(request)
+    user = _get_request_user(request)
     return templates.TemplateResponse(
         "monitor.html",
         {"request": request, "user": user}
@@ -373,10 +502,10 @@ async def monitor_page_redirect():
 
 
 @app.get("/admin/domains", response_class=HTMLResponse)
-@require_auth()
+@require_admin_db()
 async def admin_domains_page(request: Request):
     """Domains management UI page (admin)"""
-    user = get_current_user_from_cookie(request)
+    user = _get_request_user(request)
     domains_response = await list_domains()
     domains_list = domains_response.get('domains', [])
 
@@ -414,10 +543,11 @@ async def rag_page_redirect():
 # ============================================================================
 
 @app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
+async def login_page(request: Request, db: SQLSession = Depends(get_db_session)):
     """Login page"""
     # Check if already logged in
-    user = get_current_user_from_cookie(request)
+    token = _get_request_token(request)
+    user = secure_get_current_user(token, db) if token else None
     if user:
         return RedirectResponse(url="/welcome", status_code=302)
 
@@ -440,13 +570,20 @@ async def login(
     Returns JWT token in response body and sets HTTP-only cookie.
     """
     # Authenticate against database
-    user = authenticate_user(
+    user = secure_authenticate_user(
         login_request.username,
         login_request.password,
         db
     )
 
     if not user:
+        audit_logger.log(
+            actor=login_request.username,
+            action="login",
+            resource="auth/session",
+            outcome="failure",
+            details={"reason": "invalid_credentials"},
+        )
         raise HTTPException(
             status_code=401,
             detail="Invalid username or password"
@@ -454,7 +591,7 @@ async def login(
 
     # Create JWT token
     from datetime import timedelta
-    access_token = create_access_token(
+    access_token = secure_create_access_token(
         user_id=user['id'],
         username=user['username'],
         role=user['role'],
@@ -463,7 +600,7 @@ async def login(
 
     # Create session in database
     from datetime import datetime
-    create_session(
+    secure_create_session(
         user_id=user['id'],
         token=access_token,
         expires_at=datetime.utcnow() + timedelta(hours=8),
@@ -480,6 +617,14 @@ async def login(
         max_age=28800,  # 8 hours
         samesite="lax",
         secure=False  # Set True in production with HTTPS
+    )
+
+    audit_logger.log(
+        actor=user["username"],
+        action="login",
+        resource="auth/session",
+        outcome="success",
+        details={"role": user.get("role", "unknown")},
     )
 
     return LoginResponse(
@@ -501,102 +646,21 @@ async def logout(
     if token and token.startswith("Bearer "):
         token = token[7:]  # Remove "Bearer " prefix
         # Revoke session in database
-        revoke_session(token, db)
+        secure_revoke_session(token, db)
 
     # Clear cookie
     response.delete_cookie("access_token")
 
+    user = _get_request_user(request)
+    actor = user.get("username") if user else "unknown"
+    audit_logger.log(
+        actor=actor,
+        action="logout",
+        resource="auth/session",
+        outcome="success",
+    )
+
     return {"message": "Logged out successfully"}
-
-
-# ============================================================================
-# Database-backed Authentication Decorators (v2.0.0)
-# ============================================================================
-
-def require_auth_db(redirect_to_login: bool = True):
-    """Database-backed authentication decorator.
-
-    Validates JWT token and checks session in database.
-
-    Args:
-        redirect_to_login: If True, redirects to login on failure.
-                          If False, raises HTTPException.
-
-    Returns:
-        Decorated function with authentication
-    """
-    from functools import wraps
-
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(request: Request, *args, db: SQLSession = Depends(get_db_session), **kwargs):
-            # Get token from cookie
-            token = request.cookies.get("access_token")
-
-            if not token:
-                if redirect_to_login:
-                    return RedirectResponse(url="/login", status_code=302)
-                raise HTTPException(status_code=401, detail="Not authenticated")
-
-            # Remove "Bearer " prefix
-            if token.startswith("Bearer "):
-                token = token[7:]
-
-            # Validate token and get user from database
-            user = get_current_user(token, db)
-
-            if not user:
-                if redirect_to_login:
-                    return RedirectResponse(url="/login", status_code=302)
-                raise HTTPException(status_code=401, detail="Invalid session")
-
-            # Attach user to request state
-            request.state.user = user
-
-            # Call original function
-            return await func(request, *args, **kwargs)
-
-        return wrapper
-    return decorator
-
-
-def require_admin_db():
-    """Database-backed admin requirement decorator.
-
-    Validates user has admin role via database.
-
-    Returns:
-        Decorated function with admin check
-    """
-    from functools import wraps
-
-    def decorator(func):
-        @wraps(func)
-        async def wrapper(request: Request, *args, db: SQLSession = Depends(get_db_session), **kwargs):
-            # Get token from cookie
-            token = request.cookies.get("access_token")
-
-            if not token:
-                raise HTTPException(status_code=401, detail="Not authenticated")
-
-            # Remove "Bearer " prefix
-            if token.startswith("Bearer "):
-                token = token[7:]
-
-            # Validate token and get user from database
-            user = get_current_user(token, db)
-
-            if not user or user.get("role") != "admin":
-                raise HTTPException(status_code=403, detail="Admin required")
-
-            # Attach user to request state
-            request.state.user = user
-
-            # Call original function
-            return await func(request, *args, **kwargs)
-
-        return wrapper
-    return decorator
 
 
 # ============================================================================
@@ -604,18 +668,11 @@ def require_admin_db():
 # ============================================================================
 
 @app.get("/api/auth/me")
+@require_auth_db(redirect_to_login=False)
 @api_rate_limit()
-async def get_current_user(request: Request):
+async def get_current_user_info(request: Request):
     """Get current authenticated user info."""
-    user = get_current_user_from_cookie(request)
-
-    if not user:
-        raise HTTPException(
-            status_code=401,
-            detail="Not authenticated"
-        )
-
-    return user
+    return _get_request_user(request)
 
 
 # ============================================================================
@@ -623,11 +680,11 @@ async def get_current_user(request: Request):
 # ============================================================================
 
 @app.get("/admin/rag", response_class=HTMLResponse)
-@require_auth()
+@require_admin_db()
 async def admin_rag_page(request: Request):
     """RAG management admin page (protected)"""
     # Get user from request state (set by require_auth decorator)
-    user = get_current_user_from_cookie(request)
+    user = _get_request_user(request)
 
     # Get list of domains for local RAG selection
     domains_response = await list_domains()
@@ -650,7 +707,7 @@ async def admin_rag_page(request: Request):
 
 
 @app.get("/api/admin/rag/documents")
-@require_auth(redirect_to_login=False)
+@require_admin_db()
 @api_rate_limit()
 async def list_rag_documents(request: Request, source_filter: Optional[str] = None):
     """
@@ -730,7 +787,7 @@ async def list_rag_documents(request: Request, source_filter: Optional[str] = No
 
 
 @app.post("/api/admin/rag/upload")
-@require_admin()
+@require_admin_db()
 @upload_rate_limit()
 async def upload_rag_document(
     request: Request,
@@ -862,7 +919,7 @@ class DeleteDocumentRequest(BaseModel):
 
 
 @app.delete("/api/admin/rag/document/{doc_id}")
-@require_admin()
+@require_admin_db()
 async def delete_rag_document(request: Request, doc_id: str, delete_request: DeleteDocumentRequest):
     """Delete a document from RAG"""
     from mdsa.core.app_registry import get_registry
@@ -900,10 +957,10 @@ async def delete_rag_document(request: Request, doc_id: str, delete_request: Del
 
 
 @app.get("/admin/models", response_class=HTMLResponse)
-@require_auth()
+@require_admin_db()
 async def admin_models_page(request: Request):
     """Model configuration admin page (protected)"""
-    user = get_current_user_from_cookie(request)
+    user = _get_request_user(request)
 
     # Get current configuration
     config_path = Path(__file__).parent.parent.parent / "config" / "mdsa_config.json"
@@ -947,7 +1004,7 @@ class ModelConfigRequest(BaseModel):
 
 
 @app.post("/api/admin/models/config")
-@require_admin()
+@require_admin_db()
 async def save_model_config(request: Request, config_request: ModelConfigRequest):
     """Save model configuration to file"""
     config_dir = Path(__file__).parent.parent.parent / "config"
@@ -981,7 +1038,7 @@ async def save_model_config(request: Request, config_request: ModelConfigRequest
 
 
 @app.post("/api/admin/models/config/reset")
-@require_admin()
+@require_admin_db()
 async def reset_model_config(request: Request):
     """Reset model configuration to defaults"""
     config_dir = Path(__file__).parent.parent.parent / "config"
@@ -1010,7 +1067,7 @@ async def reset_model_config(request: Request):
 
 
 @app.post("/api/admin/reload-config")
-@require_admin()
+@require_admin_db()
 async def reload_configuration(request: Request):
     """Reload configuration from mdsa_config.json without restarting"""
     global mdsa_orchestrator, domain_registry
@@ -1073,7 +1130,7 @@ async def reload_configuration(request: Request):
 
 
 @app.post("/api/admin/generate-demo-data")
-@require_admin()
+@require_admin_db()
 async def generate_demo_data(request: Request):
     """Generate sample query history for chart visualization"""
     global request_history
@@ -1147,10 +1204,10 @@ async def generate_demo_data(request: Request):
 
 
 @app.get("/admin/tools", response_class=HTMLResponse)
-@require_auth()
+@require_admin_db()
 async def admin_tools_page(request: Request):
     """Tool management admin page (protected)"""
-    user = get_current_user_from_cookie(request)
+    user = _get_request_user(request)
 
     return templates.TemplateResponse(
         "admin_tools.html",
@@ -1178,7 +1235,7 @@ class ToolToggleRequest(BaseModel):
 
 
 @app.get("/api/admin/tools")
-@require_auth(redirect_to_login=False)
+@require_admin_db()
 @api_rate_limit()
 async def list_tools_api(request: Request):
     """List all tools from local manager AND registered apps (dynamic aggregation)"""
@@ -1238,7 +1295,7 @@ async def list_tools_api(request: Request):
 
 
 @app.post("/api/admin/tools")
-@require_admin()
+@require_admin_db()
 async def create_tool(request: Request, tool_request: ToolCreateRequest):
     """Create a new tool"""
     from mdsa.tools import get_tool_manager
@@ -1262,7 +1319,7 @@ async def create_tool(request: Request, tool_request: ToolCreateRequest):
 
 
 @app.put("/api/admin/tools/{tool_id}")
-@require_admin()
+@require_admin_db()
 async def update_tool(request: Request, tool_id: str, tool_request: ToolCreateRequest):
     """Update an existing tool"""
     from mdsa.tools import get_tool_manager
@@ -1290,7 +1347,7 @@ async def update_tool(request: Request, tool_id: str, tool_request: ToolCreateRe
 
 
 @app.delete("/api/admin/tools/{tool_id}")
-@require_admin()
+@require_admin_db()
 async def delete_tool(request: Request, tool_id: str):
     """Delete a tool"""
     from mdsa.tools import get_tool_manager
@@ -1304,7 +1361,7 @@ async def delete_tool(request: Request, tool_id: str):
 
 
 @app.post("/api/admin/tools/{tool_id}/toggle")
-@require_admin()
+@require_admin_db()
 async def toggle_tool(request: Request, tool_id: str, toggle_request: ToolToggleRequest):
     """Enable or disable a tool"""
     from mdsa.tools import get_tool_manager
@@ -1322,7 +1379,7 @@ async def toggle_tool(request: Request, tool_id: str, toggle_request: ToolToggle
 
 
 @app.post("/api/admin/tools/{tool_id}/test")
-@require_admin()
+@require_admin_db()
 async def test_tool(request: Request, tool_id: str):
     """
     Test a tool by executing it with test parameters.
@@ -1591,6 +1648,91 @@ async def list_domains():
                 logger.error(f"[API] Error loading domains from config: {e}")
 
     return {"domains": all_domains, "count": len(all_domains)}
+
+
+@app.get("/api/agents")
+@require_auth_db(redirect_to_login=False)
+@api_rate_limit()
+async def list_agents(request: Request):
+    """List loaded agent declarations."""
+    if not mdsa_orchestrator:
+        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+
+    agents = mdsa_orchestrator.get_registered_agents()
+    return {"agents": agents, "count": len(agents)}
+
+
+@app.post("/api/admin/agents/load")
+@require_admin_db()
+@api_rate_limit()
+async def load_agents(request: Request, payload: AgentDeclarationLoadRequest):
+    """Load agent declarations from a YAML or JSON file path."""
+    if not mdsa_orchestrator:
+        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+
+    try:
+        loaded = mdsa_orchestrator.load_agent_declarations(payload.file_path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Declaration file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to load declarations: {exc}")
+
+    user = _get_request_user(request)
+    actor = user.get("username") if user else "unknown"
+    audit_logger.log(
+        actor=actor,
+        action="agents_load",
+        resource="agents/declarations",
+        outcome="success",
+        details={"file_path": payload.file_path, "loaded_count": loaded},
+    )
+
+    return {
+        "status": "loaded",
+        "count": loaded,
+        "agents": mdsa_orchestrator.get_registered_agents(),
+    }
+
+
+@app.get("/api/mcp/health")
+@require_auth_db(redirect_to_login=False)
+@api_rate_limit()
+async def mcp_health(request: Request):
+    """Get heartbeat status for all registered MCP connectors."""
+    if not mdsa_orchestrator:
+        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+    health = mdsa_orchestrator.get_mcp_health()
+    return {"connectors": health, "count": len(health)}
+
+
+@app.post("/api/admin/mcp/register")
+@require_admin_db()
+@api_rate_limit()
+async def register_mcp(request: Request, payload: MCPRegisterRequest):
+    """Register an MCP connector in runtime registry."""
+    if not mdsa_orchestrator:
+        raise HTTPException(status_code=503, detail="Orchestrator not initialized")
+
+    mdsa_orchestrator.register_mcp_connector(
+        name=payload.name,
+        endpoint=payload.endpoint,
+        transport=payload.transport,
+        auth_type=payload.auth_type,
+        timeout_seconds=payload.timeout_seconds,
+        metadata=payload.metadata or {},
+    )
+
+    user = _get_request_user(request)
+    actor = user.get("username") if user else "unknown"
+    audit_logger.log(
+        actor=actor,
+        action="mcp_register",
+        resource="mcp/connectors",
+        outcome="success",
+        details={"name": payload.name, "endpoint": payload.endpoint},
+    )
+
+    return {"status": "registered", "name": payload.name}
 
 
 @app.get("/api/models")
@@ -2106,8 +2248,9 @@ async def track_request(tracking_data: Dict):
 
 
 @app.post("/api/query")
+@require_auth_db(redirect_to_login=False)
 @query_rate_limit()
-async def process_query(query_request: QueryRequest):
+async def process_query(request: Request, query_request: QueryRequest):
     """Process a query through MDSA with caching for performance"""
     if not mdsa_orchestrator:
         raise HTTPException(status_code=503, detail="Orchestrator not initialized")
@@ -2115,7 +2258,12 @@ async def process_query(query_request: QueryRequest):
     # Check cache for repeated queries
     cache_k = cache_key(query_request.query, query_request.context)
     if cache_k in response_cache:
-        cached = response_cache[cache_k]
+        cached = dict(response_cache[cache_k])
+        metadata = dict(cached.get("metadata", {}))
+        cached_domain = cached.get("domain") or metadata.get("domain", "unknown")
+        metadata["domain"] = cached_domain
+        cached["domain"] = cached_domain
+        cached["metadata"] = metadata
         logger.info(f"[Cache Hit] Returning cached response for query: {query_request.query[:50]}...")
         return cached
 
@@ -2128,6 +2276,11 @@ async def process_query(query_request: QueryRequest):
             context=query_request.context
         )
 
+        metadata = result.setdefault("metadata", {})
+        result_domain = result.get("domain") or metadata.get("domain", "unknown")
+        metadata["domain"] = result_domain
+        result["domain"] = result_domain
+
         # Calculate latency
         latency_ms = (datetime.now() - start_time).total_seconds() * 1000
 
@@ -2135,7 +2288,7 @@ async def process_query(query_request: QueryRequest):
         history_entry = {
             "timestamp": start_time.isoformat(),
             "query": query_request.query,
-            "domain": result.get('domain', 'unknown'),
+            "domain": result_domain,
             "status": result.get('status', 'unknown'),
             "latency_ms": latency_ms,
             "response_preview": result.get('response', '')[:100]
@@ -2152,9 +2305,35 @@ async def process_query(query_request: QueryRequest):
             response_cache[cache_k] = result
             logger.debug(f"[Cache] Stored response for query: {query_request.query[:50]}...")
 
+        user = _get_request_user(request)
+        actor = user.get("username") if user else "unknown"
+        audit_logger.log(
+            actor=actor,
+            action="query",
+            resource="orchestrator/process_request",
+            outcome=result.get("status", "unknown"),
+            details={
+                "domain": result_domain,
+                "latency_ms": latency_ms,
+                "query_preview": query_request.query[:120],
+            },
+        )
+
         return result
 
     except Exception as e:
+        user = _get_request_user(request)
+        actor = user.get("username") if user else "unknown"
+        audit_logger.log(
+            actor=actor,
+            action="query",
+            resource="orchestrator/process_request",
+            outcome="error",
+            details={
+                "error": str(e),
+                "query_preview": query_request.query[:120],
+            },
+        )
         raise HTTPException(status_code=500, detail=str(e))
 
 

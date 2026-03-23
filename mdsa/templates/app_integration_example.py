@@ -10,7 +10,7 @@ Usage:
     3. Run: uvicorn app_integration_example:app --port 8000
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 from fastapi import FastAPI, HTTPException

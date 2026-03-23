@@ -2,10 +2,10 @@
 
 **Lightweight Framework for Intelligent Domain Routing with Small Language Models**
 
-[![Version](https://img.shields.io/badge/version-1.0.0--phase2-blue.svg)](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework)
 [![Python](https://img.shields.io/badge/python-3.9+-green.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-orange.svg)](LICENSE)
-[![Implementation](https://img.shields.io/badge/phase-2%20complete-green.svg)](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework)
+[![Implementation](https://img.shields.io/badge/release-2.1.0-green.svg)](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework)
 
 ---
 
@@ -176,38 +176,24 @@ MDSA (Multi-Domain Specialized Agentic Orchestration) is a **domain-agnostic fra
 - **Status**: Code framework exists, testing and integration pending
 - **Target**: <10ms cached query latency (200x speedup)
 
-**Current Release**: v1.0.0-phase2 (TinyBERT Router only)
-**Next Release**: v1.1.0-phase3 (RAG + Domain Specialists) - January 2026
+**Current Release**: v2.1.0 (production hardening + integration completion)
+**Next Milestone**: v2.2.0 (performance optimization + research reproducibility)
 
 ---
 
-## ⚠️ Known Issues (v1.0.0)
+## Known Issues (v2.1.0)
 
-### Dashboard Authentication Error (FIXED in v1.0.1)
-**Issue**: Dashboard crashes with `AttributeError: 'Flask' object has no attribute 'login_manager'` when authentication is enabled.
+### Windows Python 3.13 startup hang in tooling
+**Issue**: In some Windows Python 3.13 environments, `pytest` and `setuptools` startup may hang due stdlib `platform` WMI calls.
 
-**Symptoms**:
-- Error occurs when starting dashboard with `enable_auth=True` (default)
-- Full error: `AttributeError: 'Flask' object has no attribute 'login_manager'`
+**Status**: Runtime mitigations are integrated. Packaging/test commands may still need a patched launcher in affected environments.
 
-**Workaround for v1.0.0**:
-```python
-from mdsa.ui.dashboard import DashboardServer
-
-dashboard = DashboardServer(
-    host="127.0.0.1",
-    port=5000,
-    enable_auth=False  # Disable authentication to avoid the bug
-)
-dashboard.run()
-```
-
-**Permanent Fix**: Upgrade to v1.0.1 or later:
+**Workaround**:
 ```bash
-pip install --upgrade mdsa-framework
+set MDSA_DISABLE_WIN_WMI_PATCH=0
 ```
 
-**Root Cause**: LoginManager initialization order issue in dashboard.py - now fixed.
+If startup still hangs locally, run tests/build through a launcher that patches `platform.system()/win32_ver()` before importing `pytest` or `setuptools`.
 
 ---
 
@@ -647,7 +633,7 @@ We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 **Quick Start for Contributors:**
 ```bash
 # 1. Fork and clone
-git clone https://github.com/your-username/mdsa-framework.git
+git clone https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework.git
 
 # 2. Create virtual environment
 python -m venv venv
@@ -680,8 +666,8 @@ If you use MDSA in your research, please cite:
   title = {MDSA: Multi-Domain Specialized Agentic Orchestration Framework},
   author = {Your Name and Team},
   year = {2025},
-  version = {1.0.0},
-  url = {https://github.com/your-org/mdsa-framework}
+  version = {2.1.0},
+  url = {https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework}
 }
 ```
 
@@ -704,10 +690,10 @@ Built with amazing open-source tools:
 ## 🔗 Links
 
 - **Documentation:** [docs/](docs/)
-- **GitHub:** https://github.com/your-org/mdsa-framework
+- **GitHub:** https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework
 - **PyPI:** https://pypi.org/project/mdsa-framework/ (when published)
-- **Issues:** https://github.com/your-org/mdsa-framework/issues
-- **Discussions:** https://github.com/your-org/mdsa-framework/discussions
+- **Issues:** https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues
+- **Discussions:** https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/discussions
 
 ---
 
@@ -725,7 +711,7 @@ Built with amazing open-source tools:
 - [ ] Advanced analytics dashboard
 - [ ] Fine-tuned domain router
 
-### v2.0.0 (Q3 2025)
+### v2.1.0 (Q1 2026)
 - [ ] Streaming responses
 - [ ] Multi-modal support (images, audio)
 - [ ] Federated learning for privacy
@@ -752,8 +738,8 @@ A: Use the dashboard RAG management page to upload documents, or use the Python 
 
 ---
 
-**Version:** 1.0.0-phase2
-**Status:** Phase 2 Production Ready (Router) | Phase 3-4 In Development (RAG + Specialists)
-**Last Updated:** December 27, 2025
+**Version:** 2.1.0
+**Status:** Production hardening release (v2.1.0) - core integration and model-less fallback enabled
+**Last Updated:** March 21, 2026
 
 **Made with ❤️ by the MDSA Team**

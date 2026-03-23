@@ -14,10 +14,11 @@ Fixes the critical bug where:
 - RAG metrics always showed 0
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import os
+import sys
 import logging
 import hashlib
 from pathlib import Path
@@ -26,13 +27,18 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
-# Try to import required packages
-try:
-    from sentence_transformers import SentenceTransformer
-    SENTENCE_TRANSFORMERS_AVAILABLE = True
-except ImportError:
-    SENTENCE_TRANSFORMERS_AVAILABLE = False
-    logger.warning("sentence-transformers not installed")
+def _embedding_backend_enabled() -> bool:
+    if os.getenv("MDSA_DISABLE_SENTENCE_TRANSFORMERS", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_SENTENCE_TRANSFORMERS", "").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
 
 try:
     import faiss
@@ -162,15 +168,19 @@ class UnifiedRAG:
 
     def _load_embeddings_model(self):
         """Load the sentence transformer model"""
-        if not SENTENCE_TRANSFORMERS_AVAILABLE:
-            logger.warning("sentence-transformers not available, using mock embeddings")
+        if not _embedding_backend_enabled():
+            logger.warning(
+                "sentence-transformers disabled for this environment. "
+                "Set MDSA_FORCE_SENTENCE_TRANSFORMERS=1 to override."
+            )
             return
 
         try:
+            from sentence_transformers import SentenceTransformer
             self._embeddings = SentenceTransformer(self.model_name)
             logger.info(f"Loaded embedding model: {self.model_name}")
         except Exception as e:
-            logger.error(f"Failed to load embedding model: {e}")
+            logger.warning(f"Failed to load embedding model: {e}")
 
     def _get_embedding(self, text: str) -> List[float]:
         """Generate embedding for text"""

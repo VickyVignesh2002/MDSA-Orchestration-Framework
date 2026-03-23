@@ -2,15 +2,13 @@
 MDSA Authentication Module
 
 Provides user authentication for the dashboard with:
-- Default admin account
+- Environment-driven bootstrap account
 - Password hashing (bcrypt)
 - Session management
 - User management
 
-Default Credentials:
-- Username: admin_mdsa
-- Email: admin_mdsa@mdsa.com
-- Password: mdsa@admin123
+This module is kept for legacy Flask demo compatibility.
+Production dashboard auth uses `mdsa.auth.secure_auth`.
 """
 
 import os
@@ -62,7 +60,7 @@ class UserManager:
     - File-based storage (users.json)
     - Password hashing
     - User CRUD operations
-    - Default admin account
+    - Bootstrap account from environment variables
     """
 
     def __init__(self, users_file: Optional[str] = None):
@@ -98,18 +96,25 @@ class UserManager:
             self._create_default_admin()
 
     def _create_default_admin(self):
-        """Create default admin account."""
+        """Create bootstrap admin account from environment variables."""
+        username = os.getenv("MDSA_ADMIN_USERNAME", "admin")
+        email = os.getenv("MDSA_ADMIN_EMAIL", f"{username}@mdsa.local")
+        password = os.getenv("MDSA_ADMIN_PASSWORD")
+
+        if not password:
+            raise RuntimeError(
+                "MDSA_ADMIN_PASSWORD must be set to bootstrap legacy Flask auth."
+            )
+
         admin = User(
-            user_id='admin_mdsa',
-            username='admin_mdsa',
-            email='admin_mdsa@mdsa.com',
-            password_hash=generate_password_hash('mdsa@admin123')
+            user_id=username,
+            username=username,
+            email=email,
+            password_hash=generate_password_hash(password)
         )
         self.users[admin.id] = admin
         self._save_users()
-        print("[OK] Default admin account created")
-        print("   Username: admin_mdsa")
-        print("   Password: mdsa@admin123")
+        print("[OK] Bootstrap admin account created for legacy UI compatibility")
 
     def _save_users(self):
         """Save users to file."""

@@ -1,14 +1,14 @@
-# MDSA Framework v1.0.0 - Release Notes
+# MDSA Framework v2.1.0 - Release Notes
 
-**Release Date**: TBD
-**Version**: 1.0.0
-**Type**: Initial Public Release
+**Release Date**: March 21, 2026
+**Version**: 2.1.0
+**Type**: Production Hardening Release
 
 ---
 
-## 🎉 Welcome to MDSA Framework v1.0.0!
+## Release Summary
 
-We're excited to announce the first public release of MDSA (Multi-Domain Specialized Agentic Orchestration), a high-performance framework for building domain-specific AI applications with intelligent routing and orchestration.
+MDSA v2.1.0 is a production-hardening release focused on integration consistency, model-less runtime safety, packaging reliability, and validation/audit coverage.
 
 ---
 
@@ -412,7 +412,7 @@ docker run -p 9000:9000 mdsa/framework:1.0.0
 - Enhanced dashboard with more metrics
 - Streaming response improvements
 
-### v2.0.0 (12 months)
+### v2.1.0 (March 2026)
 - Advanced multi-agent frameworks
 - Auto-scaling infrastructure
 - Cloud-native deployment options

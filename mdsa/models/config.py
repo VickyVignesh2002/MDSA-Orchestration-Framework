@@ -169,4 +169,5 @@ class ModelConfig:
 
 # Predefined configurations for common models
 TIER1_TINYBERT = ModelConfig.for_tier1()
-TIER2_PHI = ModelConfig.for_tier2()
+# Keep import-time initialization lightweight/offline-safe.
+TIER2_PHI = ModelConfig.for_tier2(device="cpu")

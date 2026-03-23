@@ -6,14 +6,24 @@ optimal device selection for each tier of the MDSA framework.
 """
 
 import logging
-import platform
+import os
+import sys
 from typing import Dict, Optional, Tuple
 
-try:
-    import torch
-    TORCH_AVAILABLE = True
-except ImportError:
-    TORCH_AVAILABLE = False
+torch = None
+
+
+def _torch_backend_enabled() -> bool:
+    if os.getenv("MDSA_DISABLE_TORCH", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_TORCH", "").lower() in {"1", "true", "yes"}
+    if sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
+
+
+TORCH_AVAILABLE = _torch_backend_enabled()
 
 try:
     import psutil
@@ -22,6 +32,24 @@ except ImportError:
     PSUTIL_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+
+def _get_torch():
+    """Lazy-load torch to avoid import-time crashes on unsupported runtimes."""
+    global torch
+    if torch is not None:
+        return torch
+
+    if not _torch_backend_enabled():
+        return None
+
+    try:
+        import torch as _torch
+
+        torch = _torch
+        return torch
+    except Exception:
+        return None
 
 
 class HardwareDetector:
@@ -48,10 +76,22 @@ class HardwareDetector:
         self.has_mps = self._check_mps()
         self.has_rocm = self._check_rocm()
         self.cuda_devices = self._get_cuda_devices()
-        self.platform = platform.system()
-        self.python_version = platform.python_version()
+        self.platform = self._get_platform_name()
+        self.python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 
         logger.info(f"Hardware detected: {self.get_summary()}")
+
+    @staticmethod
+    def _get_platform_name() -> str:
+        """Fast, side-effect free platform detection."""
+        plat = sys.platform.lower()
+        if plat.startswith("win"):
+            return "Windows"
+        if plat.startswith("linux"):
+            return "Linux"
+        if plat.startswith("darwin"):
+            return "Darwin"
+        return "Unknown"
 
     def _get_cpu_count(self) -> int:
         """Get CPU core count."""
@@ -70,21 +110,22 @@ class HardwareDetector:
 
     def _check_cuda(self) -> bool:
         """Check if CUDA is available."""
-        if not TORCH_AVAILABLE:
+        torch_mod = _get_torch()
+        if torch_mod is None:
             logger.warning("PyTorch not installed - CUDA unavailable")
             return False
 
-        cuda_available = torch.cuda.is_available()
+        cuda_available = torch_mod.cuda.is_available()
 
         if cuda_available:
-            device_count = torch.cuda.device_count()
+            device_count = torch_mod.cuda.device_count()
             logger.info(f"CUDA available: {device_count} device(s) detected")
             for i in range(device_count):
-                device_name = torch.cuda.get_device_name(i)
+                device_name = torch_mod.cuda.get_device_name(i)
                 logger.info(f"  Device {i}: {device_name}")
 
-            if hasattr(torch.version, 'cuda') and torch.version.cuda:
-                logger.info(f"  CUDA version: {torch.version.cuda}")
+            if hasattr(torch_mod.version, 'cuda') and torch_mod.version.cuda:
+                logger.info(f"  CUDA version: {torch_mod.version.cuda}")
         else:
             logger.warning("CUDA not available - GPU acceleration disabled")
             logger.warning("Check PyTorch installation: pip install torch --index-url https://download.pytorch.org/whl/cu121")
@@ -93,9 +134,10 @@ class HardwareDetector:
 
     def _check_mps(self) -> bool:
         """Check if MPS (Apple Silicon) is available."""
-        if not TORCH_AVAILABLE:
+        torch_mod = _get_torch()
+        if torch_mod is None:
             return False
-        return hasattr(torch.backends, 'mps') and torch.backends.mps.is_available()
+        return hasattr(torch_mod.backends, 'mps') and torch_mod.backends.mps.is_available()
 
     def _check_rocm(self) -> bool:
         """
@@ -114,13 +156,14 @@ class HardwareDetector:
 
     def _get_cuda_devices(self) -> list:
         """Get list of CUDA devices with their properties."""
-        if not self.has_cuda or not TORCH_AVAILABLE:
+        torch_mod = _get_torch()
+        if not self.has_cuda or torch_mod is None:
             return []
 
         devices = []
         try:
-            for i in range(torch.cuda.device_count()):
-                props = torch.cuda.get_device_properties(i)
+            for i in range(torch_mod.cuda.device_count()):
+                props = torch_mod.cuda.get_device_properties(i)
                 devices.append({
                     'id': i,
                     'name': props.name,
@@ -134,11 +177,12 @@ class HardwareDetector:
 
     def _cuda_memory_gb(self, device_id: int = 0) -> float:
         """Get CUDA memory for specific device in GB."""
-        if not self.has_cuda or not TORCH_AVAILABLE:
+        torch_mod = _get_torch()
+        if not self.has_cuda or torch_mod is None:
             return 0.0
 
         try:
-            props = torch.cuda.get_device_properties(device_id)
+            props = torch_mod.cuda.get_device_properties(device_id)
             return props.total_memory / (1024 ** 3)
         except Exception:
             return 0.0

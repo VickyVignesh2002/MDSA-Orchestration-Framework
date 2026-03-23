@@ -384,8 +384,18 @@ class AsyncManager:
         while self.current_concurrent > 0:
             await asyncio.sleep(0.1)
 
-        # Shutdown executor (use async shutdown to avoid blocking)
-        await self.async_executor.shutdown_async()
+        # Support multiple executor interfaces:
+        # - Async executor with shutdown_async()
+        # - Sync executor with shutdown()
+        # - Bare executor without explicit shutdown hook
+        shutdown_async = getattr(self.async_executor, "shutdown_async", None)
+        if callable(shutdown_async):
+            await shutdown_async()
+            return
+
+        shutdown_sync = getattr(self.async_executor, "shutdown", None)
+        if callable(shutdown_sync):
+            await asyncio.to_thread(shutdown_sync)
 
     async def __aenter__(self):
         """Async context manager entry."""

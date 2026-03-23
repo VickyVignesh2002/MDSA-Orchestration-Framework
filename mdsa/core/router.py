@@ -5,22 +5,34 @@ TinyBERT-based intent classification for domain routing with <50ms latency.
 """
 
 import logging
+import os
 import re
+import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-# Optional imports (will be loaded if available)
-try:
-    import torch
-    import torch.nn.functional as F
-    from transformers import AutoModel, AutoTokenizer
-    TORCH_AVAILABLE = True
-except ImportError:
-    TORCH_AVAILABLE = False
-    logger.warning("PyTorch/Transformers not available. IntentRouter will use fallback mode.")
+torch = None
+F = None
+AutoModel = None
+AutoTokenizer = None
+
+
+def _ml_backend_enabled() -> bool:
+    if os.getenv("MDSA_DISABLE_TINYBERT", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_TINYBERT", "").lower() in {"1", "true", "yes"}
+    if sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
+
+
+# Backward-compatible flag used by existing tests and callers that patch
+# availability behavior.
+TORCH_AVAILABLE = _ml_backend_enabled()
 
 
 class IntentRouter:
@@ -71,7 +83,7 @@ class IntentRouter:
         self._model_loaded = False
 
         # Performance optimization: Cache domain embeddings
-        self._domain_embeddings: Dict[str, torch.Tensor] = {}
+        self._domain_embeddings: Dict[str, Any] = {}
         self._embeddings_computed = False
 
         logger.info(f"IntentRouter initialized (model: {model_name}, device: {device})")
@@ -81,12 +93,26 @@ class IntentRouter:
         if self._model_loaded:
             return
 
-        if not TORCH_AVAILABLE:
-            logger.warning("PyTorch not available. Using keyword fallback only.")
+        if not TORCH_AVAILABLE or not _ml_backend_enabled():
+            logger.warning(
+                "TinyBERT backend disabled for this runtime. "
+                "Set MDSA_FORCE_TINYBERT=1 to force-enable."
+            )
             self._model_loaded = True
             return
 
         try:
+            global torch, F, AutoModel, AutoTokenizer
+            if torch is None or F is None or AutoModel is None or AutoTokenizer is None:
+                import torch as _torch
+                import torch.nn.functional as _f
+                from transformers import AutoModel as _auto_model, AutoTokenizer as _auto_tokenizer
+
+                torch = _torch
+                F = _f
+                AutoModel = _auto_model
+                AutoTokenizer = _auto_tokenizer
+
             logger.info(f"Loading TinyBERT model: {self.model_name}")
             start = time.time()
 
@@ -279,7 +305,7 @@ class IntentRouter:
             logger.debug(f"ML classification not available, using keyword fallback: {str(e)[:100]}")
             return self._classify_keywords(query)
 
-    def _get_embedding(self, text: str) -> torch.Tensor:
+    def _get_embedding(self, text: str) -> Any:
         """
         Get TinyBERT embedding for text.
 

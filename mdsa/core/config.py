@@ -20,7 +20,7 @@ Environment Variables:
     ... (see MDSAConfig for all options)
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import os
@@ -32,6 +32,59 @@ from pydantic import BaseModel, Field, ConfigDict
 from enum import Enum
 
 logger = logging.getLogger(__name__)
+
+
+# ============================================
+# PATH HELPERS
+# ============================================
+
+def _path_is_writable(path: Path) -> bool:
+    """Return True when the path can be created and written to."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".mdsa_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+
+def _resolve_data_dir(preferred: Optional[Path] = None) -> Path:
+    """
+    Resolve a writable data directory.
+
+    Preference order:
+    1. Explicit preferred path or MDSA_DATA_DIR
+    2. User home ``~/.mdsa``
+    3. Repository-local ``.mdsa`` in the current working directory
+    """
+    candidates: List[Path] = []
+
+    if preferred is not None:
+        candidates.append(Path(preferred))
+
+    env_dir = os.getenv("MDSA_DATA_DIR")
+    if env_dir:
+        env_path = Path(env_dir)
+        if env_path not in candidates:
+            candidates.append(env_path)
+
+    home_path = Path.home() / ".mdsa"
+    if home_path not in candidates:
+        candidates.append(home_path)
+
+    cwd_path = Path.cwd() / ".mdsa"
+    if cwd_path not in candidates:
+        candidates.append(cwd_path)
+
+    for candidate in candidates:
+        if _path_is_writable(candidate):
+            return candidate
+
+    # Final fallback: current working directory subfolder, even if it is only
+    # known to exist conceptually. The caller will attempt to create it again.
+    return Path.cwd() / ".mdsa"
 
 
 # ============================================
@@ -109,8 +162,7 @@ class DatabaseConfig(BaseModel):
             return self.url
 
         if self.type == DatabaseType.SQLITE:
-            mdsa_dir = Path.home() / ".mdsa"
-            mdsa_dir.mkdir(parents=True, exist_ok=True)
+            mdsa_dir = _resolve_data_dir()
             return f"sqlite:///{mdsa_dir / 'mdsa.db'}"
 
         # PostgreSQL
@@ -419,7 +471,7 @@ class MDSAConfig(BaseModel):
         description="Runtime environment"
     )
     debug: bool = Field(default=False, description="Debug mode")
-    version: str = Field(default="2.0.0", description="MDSA version")
+    version: str = Field(default="2.1.0", description="MDSA version")
 
     # Component configs
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
@@ -433,7 +485,7 @@ class MDSAConfig(BaseModel):
 
     # Additional settings
     data_dir: Path = Field(
-        default_factory=lambda: Path.home() / ".mdsa",
+        default_factory=lambda: _resolve_data_dir(),
         description="MDSA data directory"
     )
 
@@ -451,7 +503,7 @@ class MDSAConfig(BaseModel):
         env = Environment(env_str) if env_str in [e.value for e in Environment] else Environment.DEVELOPMENT
 
         data_dir_str = os.getenv("MDSA_DATA_DIR")
-        data_dir = Path(data_dir_str) if data_dir_str else Path.home() / ".mdsa"
+        data_dir = _resolve_data_dir(Path(data_dir_str)) if data_dir_str else _resolve_data_dir()
 
         return cls(
             env=env,
@@ -479,6 +531,7 @@ class MDSAConfig(BaseModel):
 
     def ensure_directories(self):
         """Create required directories."""
+        self.data_dir = _resolve_data_dir(self.data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         (self.data_dir / "logs").mkdir(exist_ok=True)
         (self.data_dir / "cache").mkdir(exist_ok=True)

@@ -148,8 +148,12 @@ class ConfigLoader:
         # Substitute all environment variables
         result = self.ENV_VAR_PATTERN.sub(replacer, text)
 
-        # Try to convert to appropriate type
-        return self._convert_type(result)
+        # Expand home directory references for path-like values.
+        if result.startswith("~"):
+            return str(Path(result).expanduser())
+
+        # Keep substituted values as strings to avoid surprising implicit casts.
+        return result
 
     def _convert_type(self, value: str) -> Any:
         """
@@ -208,6 +212,24 @@ class ConfigLoader:
                 result[key] = value
 
         return result
+
+    def merge(self, base_config: Dict, override_config: Dict) -> Dict:
+        """Backward-compatible alias for merge_configs()."""
+        return self.merge_configs(base_config, override_config)
+
+    def get(self, config: Dict[str, Any], key_path: str, default: Any = None) -> Any:
+        """
+        Retrieve nested values from configuration using dot notation.
+
+        Example:
+            loader.get(config, "orchestrator.confidence_threshold", 0.85)
+        """
+        current: Any = config
+        for key in key_path.split("."):
+            if not isinstance(current, dict) or key not in current:
+                return default
+            current = current[key]
+        return current
 
     def save(self, config: Dict, output_path: str) -> None:
         """

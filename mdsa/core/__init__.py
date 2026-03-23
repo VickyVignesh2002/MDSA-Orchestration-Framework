@@ -1,68 +1,22 @@
 """
-MDSA Core Orchestration Module
+MDSA core package API.
 
-Contains the core orchestration engine, intent router, state machine,
-message bus, configuration, exceptions, logging, rate limiting, and validation.
-
-Version: 2.0.0
+Uses lazy imports to avoid pulling optional heavyweight dependencies when only
+config/schema utilities are needed.
 """
 
-from mdsa.core.orchestrator import TinyBERTOrchestrator
-from mdsa.core.router import IntentRouter
-from mdsa.core.state_machine import StateMachine, WorkflowState
-from mdsa.core.communication_bus import MessageBus, Message, MessageType
-
-# v2.0.0 modules
-from mdsa.core.config import (
-    MDSAConfig,
-    get_config,
-    reload_config,
-    is_production,
-    is_development,
-    get_database_url,
-    get_data_dir
-)
-from mdsa.core.exceptions import (
-    MDSAError,
-    AuthenticationError,
-    AuthorizationError,
-    AppError,
-    AppNotFoundError,
-    RAGError,
-    ConfigurationError,
-    RateLimitError
-)
-from mdsa.core.logging_config import (
-    setup_logging,
-    get_logger,
-    LogContext,
-    set_request_id
-)
-from mdsa.core.rate_limit import (
-    RateLimiter,
-    rate_limit_sync,
-    rate_limit_async
-)
-from mdsa.core.validation import (
-    LoginRequest,
-    AppRegistration,
-    QueryRequest,
-    DocumentUpload
-)
+from importlib import import_module
+from typing import Dict, Tuple
 
 __all__ = [
-    # Orchestration
+    "MDSA",
     "TinyBERTOrchestrator",
-    # Intent Routing
     "IntentRouter",
-    # State Management
     "StateMachine",
     "WorkflowState",
-    # Communication
     "MessageBus",
     "Message",
     "MessageType",
-    # Configuration (v2.0)
     "MDSAConfig",
     "get_config",
     "reload_config",
@@ -70,7 +24,6 @@ __all__ = [
     "is_development",
     "get_database_url",
     "get_data_dir",
-    # Exceptions (v2.0)
     "MDSAError",
     "AuthenticationError",
     "AuthorizationError",
@@ -79,18 +32,63 @@ __all__ = [
     "RAGError",
     "ConfigurationError",
     "RateLimitError",
-    # Logging (v2.0)
     "setup_logging",
     "get_logger",
     "LogContext",
     "set_request_id",
-    # Rate Limiting (v2.0)
     "RateLimiter",
     "rate_limit_sync",
     "rate_limit_async",
-    # Validation (v2.0)
     "LoginRequest",
     "AppRegistration",
     "QueryRequest",
     "DocumentUpload",
 ]
+
+_LAZY_IMPORTS: Dict[str, Tuple[str, str]] = {
+    "MDSA": ("mdsa.core.orchestrator", "MDSA"),
+    "TinyBERTOrchestrator": ("mdsa.core.orchestrator", "TinyBERTOrchestrator"),
+    "IntentRouter": ("mdsa.core.router", "IntentRouter"),
+    "StateMachine": ("mdsa.core.state_machine", "StateMachine"),
+    "WorkflowState": ("mdsa.core.state_machine", "WorkflowState"),
+    "MessageBus": ("mdsa.core.communication_bus", "MessageBus"),
+    "Message": ("mdsa.core.communication_bus", "Message"),
+    "MessageType": ("mdsa.core.communication_bus", "MessageType"),
+    "MDSAConfig": ("mdsa.core.config", "MDSAConfig"),
+    "get_config": ("mdsa.core.config", "get_config"),
+    "reload_config": ("mdsa.core.config", "reload_config"),
+    "is_production": ("mdsa.core.config", "is_production"),
+    "is_development": ("mdsa.core.config", "is_development"),
+    "get_database_url": ("mdsa.core.config", "get_database_url"),
+    "get_data_dir": ("mdsa.core.config", "get_data_dir"),
+    "MDSAError": ("mdsa.core.exceptions", "MDSAError"),
+    "AuthenticationError": ("mdsa.core.exceptions", "AuthenticationError"),
+    "AuthorizationError": ("mdsa.core.exceptions", "AuthorizationError"),
+    "AppError": ("mdsa.core.exceptions", "AppError"),
+    "AppNotFoundError": ("mdsa.core.exceptions", "AppNotFoundError"),
+    "RAGError": ("mdsa.core.exceptions", "RAGError"),
+    "ConfigurationError": ("mdsa.core.exceptions", "ConfigurationError"),
+    "RateLimitError": ("mdsa.core.exceptions", "RateLimitError"),
+    "setup_logging": ("mdsa.core.logging_config", "setup_logging"),
+    "get_logger": ("mdsa.core.logging_config", "get_logger"),
+    "LogContext": ("mdsa.core.logging_config", "LogContext"),
+    "set_request_id": ("mdsa.core.logging_config", "set_request_id"),
+    "RateLimiter": ("mdsa.core.rate_limit", "RateLimiter"),
+    "rate_limit_sync": ("mdsa.core.rate_limit", "rate_limit_sync"),
+    "rate_limit_async": ("mdsa.core.rate_limit", "rate_limit_async"),
+    "LoginRequest": ("mdsa.core.validation", "LoginRequest"),
+    "AppRegistration": ("mdsa.core.validation", "AppRegistration"),
+    "QueryRequest": ("mdsa.core.validation", "QueryRequest"),
+    "DocumentUpload": ("mdsa.core.validation", "DocumentUpload"),
+}
+
+
+def __getattr__(name: str):
+    if name not in _LAZY_IMPORTS:
+        raise AttributeError(f"module 'mdsa.core' has no attribute '{name}'")
+
+    module_name, attr_name = _LAZY_IMPORTS[name]
+    module = import_module(module_name)
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value

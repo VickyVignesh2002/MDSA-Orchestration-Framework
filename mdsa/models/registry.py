@@ -5,6 +5,7 @@ Tracks loaded models, their configurations, and usage statistics.
 """
 
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
@@ -179,7 +180,7 @@ class ModelRegistry:
         Note:
             This method does not acquire the lock - caller should hold it.
         """
-        threshold = max(1, int(self.max_models * 0.7))  # 70% threshold
+        threshold = max(1, math.ceil(self.max_models * 0.7))  # 70% threshold
         current_count = len(self._models)
 
         if current_count >= threshold:
@@ -297,9 +298,12 @@ class ModelRegistry:
     def clear(self):
         """Clear all models from registry."""
         with self._lock:
-            model_ids = list(self._models.keys())
-            for model_id in model_ids:
-                self.unregister(model_id)
+            for model_id in list(self._models.keys()):
+                model_info = self._models.pop(model_id)
+                del model_info.model
+                if model_info.tokenizer:
+                    del model_info.tokenizer
+            self._cleanup_device_memory()
             logger.info("ModelRegistry cleared")
 
     def __len__(self) -> int:

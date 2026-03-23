@@ -9,6 +9,8 @@ Supports:
 """
 
 import logging
+import os
+import sys
 import time
 from pathlib import Path
 from typing import Tuple, Optional, Any
@@ -31,14 +33,23 @@ except ImportError:
     is_ollama_model = lambda x: False  # Fallback: never detect Ollama
     logger.debug("Ollama adapter not available")
 
-# Try to import torch and transformers
-try:
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-    TORCH_AVAILABLE = True
-except ImportError:
-    TORCH_AVAILABLE = False
-    logger.warning("PyTorch/Transformers not available. Model loading disabled.")
+torch = None
+AutoModelForCausalLM = None
+AutoTokenizer = None
+BitsAndBytesConfig = None
+
+
+def _hf_backend_enabled() -> bool:
+    if os.getenv("MDSA_DISABLE_HF_MODELS", "").lower() in {"1", "true", "yes"}:
+        return False
+
+    force_enable = os.getenv("MDSA_FORCE_HF_MODELS", "").lower() in {"1", "true", "yes"}
+    if sys.version_info >= (3, 13) and not force_enable:
+        return False
+    return True
+
+
+TORCH_AVAILABLE = _hf_backend_enabled()
 
 
 class ModelLoader:
@@ -68,6 +79,30 @@ class ModelLoader:
         Path(self.cache_dir).mkdir(parents=True, exist_ok=True)
         logger.debug(f"ModelLoader initialized (cache_dir={self.cache_dir})")
 
+    def _ensure_hf_imports(self) -> None:
+        """Lazy-load HuggingFace dependencies only when explicitly needed."""
+        global torch, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+        if (
+            torch is not None
+            and AutoModelForCausalLM is not None
+            and AutoTokenizer is not None
+            and BitsAndBytesConfig is not None
+        ):
+            return
+
+        import torch as _torch
+        from transformers import (
+            AutoModelForCausalLM as _auto_model_for_causal_lm,
+            AutoTokenizer as _auto_tokenizer,
+            BitsAndBytesConfig as _bits_and_bytes_config,
+        )
+
+        torch = _torch
+        AutoModelForCausalLM = _auto_model_for_causal_lm
+        AutoTokenizer = _auto_tokenizer
+        BitsAndBytesConfig = _bits_and_bytes_config
+
     def load(self, config: ModelConfig) -> Tuple[Any, Any]:
         """
         Load model and tokenizer based on configuration.
@@ -95,8 +130,13 @@ class ModelLoader:
                 return self._load_ollama_model(config)
 
             # HuggingFace model loading requires PyTorch
-            if not TORCH_AVAILABLE:
-                raise RuntimeError("PyTorch/Transformers not available for HuggingFace models")
+            if not TORCH_AVAILABLE or not _hf_backend_enabled():
+                raise RuntimeError(
+                    "HuggingFace backend disabled for this runtime. "
+                    "Set MDSA_FORCE_HF_MODELS=1 to force-enable."
+                )
+
+            self._ensure_hf_imports()
 
             # Load tokenizer
             tokenizer = self._load_tokenizer(config)
@@ -233,6 +273,8 @@ class ModelLoader:
         Returns:
             BitsAndBytesConfig or None
         """
+        self._ensure_hf_imports()
+
         if config.quantization == QuantizationType.INT4:
             return BitsAndBytesConfig(
                 load_in_4bit=True,
@@ -256,6 +298,8 @@ class ModelLoader:
         Returns:
             torch dtype
         """
+        self._ensure_hf_imports()
+
         dtype_map = {
             'float32': torch.float32,
             'float16': torch.float16,

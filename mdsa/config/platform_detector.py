@@ -11,9 +11,12 @@ Supports:
 - MDSA default fallback
 """
 
+import logging
 import os
 from pathlib import Path
 from typing import Tuple
+
+logger = logging.getLogger(__name__)
 
 
 def detect_platform_kb_path() -> Path:
@@ -35,7 +38,7 @@ def detect_platform_kb_path() -> Path:
     if env_path and env_path != 'auto':
         kb_path = Path(env_path)
         kb_path.mkdir(parents=True, exist_ok=True)
-        print(f"[KB] Using custom path from environment: {kb_path}")
+        logger.info("[KB] Using custom path from environment: %s", kb_path)
         return kb_path
 
     # Get current working directory as base
@@ -44,25 +47,25 @@ def detect_platform_kb_path() -> Path:
     # Priority 1: Check for new example location (v1.0+)
     example_kb = cwd / "examples" / "medical_chatbot" / "knowledge_base"
     if example_kb.exists():
-        print(f"[KB] Detected example medical chatbot: {example_kb}")
+        logger.info("[KB] Detected example medical chatbot: %s", example_kb)
         return example_kb
 
     # Priority 2: Check for legacy MedCode platform (backward compatibility)
     medcode_kb = cwd / "chatbot_app" / "medical_app" / "knowledge_base"
     if medcode_kb.exists():
-        print(f"[KB] Detected legacy MedCode platform: {medcode_kb}")
+        logger.info("[KB] Detected legacy MedCode platform: %s", medcode_kb)
         return medcode_kb
 
     # Priority 3: Check for legacy generic chatbot (backward compatibility)
     generic_kb = cwd / "chatbot_app" / "knowledge_base"
     if generic_kb.exists():
-        print(f"[KB] Detected legacy chatbot platform: {generic_kb}")
+        logger.info("[KB] Detected legacy chatbot platform: %s", generic_kb)
         return generic_kb
 
     # Priority 4: Fallback to MDSA default
     mdsa_kb = cwd / "mdsa" / "data" / "knowledge_base"
     mdsa_kb.mkdir(parents=True, exist_ok=True)
-    print(f"[KB] Using MDSA default: {mdsa_kb}")
+    logger.info("[KB] Using MDSA default: %s", mdsa_kb)
     return mdsa_kb
 
 
@@ -113,13 +116,23 @@ def create_rag_subdirectories(kb_path: Path) -> None:
     (kb_path / "global").mkdir(parents=True, exist_ok=True)
     (kb_path / "local").mkdir(parents=True, exist_ok=True)
     (kb_path / "uploads").mkdir(parents=True, exist_ok=True)
-    print(f"[KB] Created RAG subdirectories in: {kb_path}")
+    logger.info("[KB] Created RAG subdirectories in: %s", kb_path)
+
+def initialize_platform_paths() -> Tuple[Path, Path]:
+    """
+    Explicitly initialize KB/vector paths and standard RAG folders.
+
+    This replaces the old import-time auto-initialization to avoid side effects
+    during tests and module import.
+    """
+    kb_path, vector_db = get_paths()
+    create_rag_subdirectories(kb_path)
+    return kb_path, vector_db
 
 
-# Auto-initialize on import
-if __name__ != "__main__":
+if __name__ == "__main__":
     try:
-        kb_path, vector_db = get_paths()
-        create_rag_subdirectories(kb_path)
-    except Exception as e:
-        print(f"[WARN] Could not auto-initialize KB paths: {e}")
+        kb, vector = initialize_platform_paths()
+        print(f"[KB] Initialized: kb={kb}, vector_db={vector}")
+    except Exception as exc:
+        print(f"[WARN] Could not initialize KB paths: {exc}")

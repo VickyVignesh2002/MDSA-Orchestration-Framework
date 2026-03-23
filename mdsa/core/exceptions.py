@@ -22,7 +22,7 @@ Exception hierarchy:
   - RateLimitError
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 from typing import Optional, Any, Dict

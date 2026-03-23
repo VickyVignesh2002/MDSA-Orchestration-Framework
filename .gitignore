@@ -180,6 +180,13 @@ Manual Test/
 
 # Release Packages (should not be in repo)
 mdsa-framework-v*/
+MDSA-v02 final/**/__pycache__/
+MDSA-v02 final/**/.pytest_cache/
+MDSA-v02 final/**/.venv/
+MDSA-v02 final/**/chroma_db/
+MDSA-v02 final/**/dashboard_output/
+MDSA-v02 final/**/chatbot_metrics.json
+MDSA-v02 final/**/data/
 
 # Manual Test Files (keep only test_all_fixes.py)
 test_*.py

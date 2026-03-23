@@ -12,7 +12,7 @@ Prevents:
 Compatible with Pydantic v2.
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import re
@@ -40,8 +40,9 @@ from pydantic.functional_validators import AfterValidator
 
 class UserRole(str, Enum):
     """Valid user roles"""
+    OWNER = "owner"
     ADMIN = "admin"
-    USER = "user"
+    ANALYST = "analyst"
     VIEWER = "viewer"
 
 
@@ -155,7 +156,7 @@ class RegisterRequest(BaseModel):
                 "username": "newuser",
                 "email": "user@example.com",
                 "password": "secure_password_123",
-                "role": "user"
+                "role": "analyst"
             }
         }
     )
@@ -163,7 +164,7 @@ class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=50)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    role: UserRole = UserRole.USER
+    role: UserRole = UserRole.ANALYST
 
     @field_validator('username')
     @classmethod
@@ -174,6 +175,13 @@ class RegisterRequest(BaseModel):
     @classmethod
     def validate_password_format(cls, v: str) -> str:
         return validate_password_strength(v)
+
+    @field_validator('role', mode='before')
+    @classmethod
+    def normalize_role_aliases(cls, v: Any) -> Any:
+        if isinstance(v, str) and v.strip().lower() == "user":
+            return "analyst"
+        return v
 
 
 class ChangePasswordRequest(BaseModel):
@@ -275,7 +283,7 @@ class DomainConfig(BaseModel):
             "example": {
                 "domain_id": "investment_analysis",
                 "name": "Investment Analysis",
-                "model": "ollama://llama3.2:3b",
+                "model": None,
                 "enabled": True
             }
         }
@@ -284,7 +292,7 @@ class DomainConfig(BaseModel):
     domain_id: str = Field(min_length=2, max_length=100)
     name: str = Field(min_length=1, max_length=255)
     description: Optional[str] = None
-    model: str = Field(min_length=1, max_length=255)
+    model: Optional[str] = Field(default=None, min_length=1, max_length=255)
     enabled: bool = True
     metadata: Optional[Dict[str, Any]] = None
 

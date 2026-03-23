@@ -1,82 +1,33 @@
 """
-MDSA Framework - Multi-Domain Small Language Model Agentic Orchestration Framework
+MDSA Framework public package API.
 
-A production-ready Python framework for orchestrating domain-specialized small language models.
+This module intentionally avoids eager imports so `import mdsa` stays fast and
+side-effect free in tests, CLIs, and constrained environments.
 """
 
-__version__ = "1.0.6"
+from importlib import import_module
+from typing import Dict, Tuple
+
+__version__ = "2.1.0"
 __author__ = "MDSA Team"
 __license__ = "Apache 2.0"
 
-# Core imports (Phase 2 - Complete)
-from mdsa.core.orchestrator import TinyBERTOrchestrator as MDSA
-from mdsa.core import IntentRouter, StateMachine, WorkflowState, MessageBus
-
-# Utils (Phase 2 - Complete)
-from mdsa.utils import HardwareDetector, ConfigLoader, setup_logger
-
-# Models (Phase 3 - Complete)
-from mdsa.models import ModelManager, ModelConfig, QuantizationType, ModelTier
-
-# Domains (Phase 4 - Complete)
-from mdsa.domains import (
-    DomainConfig,
-    DomainRegistry,
-    DomainExecutor,
-    PromptBuilder,
-    ResponseValidator,
-    create_finance_domain,
-    create_medical_domain,
-    create_support_domain,
-    create_technical_domain,
-)
-
-# Monitoring (Phase 5 - Complete)
-from mdsa.monitoring import (
-    MonitoringService,
-    RequestMetric,
-)
-
-# RAG (Retrieval-Augmented Generation) - Phase 3
-try:
-    from mdsa.rag import DualRAG, LocalRAG, GlobalRAG, RAG_AVAILABLE
-except ImportError:
-    DualRAG = None
-    LocalRAG = None
-    GlobalRAG = None
-    RAG_AVAILABLE = False
-
-# Tools - Framework tools and external API integrations
-from mdsa.tools import (
-    Tool,
-    ToolResult,
-    ToolRegistry,
-    ToolManager,
-    SmartToolExecutor,
-)
-
 __all__ = [
-    # Metadata
     "__version__",
     "__author__",
     "__license__",
-    # Main Class
     "MDSA",
-    # Core Components (Phase 2)
     "IntentRouter",
     "StateMachine",
     "WorkflowState",
     "MessageBus",
-    # Utilities (Phase 2)
     "HardwareDetector",
     "ConfigLoader",
     "setup_logger",
-    # Model Management (Phase 3)
     "ModelManager",
     "ModelConfig",
     "QuantizationType",
     "ModelTier",
-    # Domain Execution (Phase 4)
     "DomainConfig",
     "DomainRegistry",
     "DomainExecutor",
@@ -86,18 +37,75 @@ __all__ = [
     "create_medical_domain",
     "create_support_domain",
     "create_technical_domain",
-    # Monitoring & Logging (Phase 5)
     "MonitoringService",
     "RequestMetric",
-    # RAG (Phase 3)
     "DualRAG",
     "LocalRAG",
     "GlobalRAG",
     "RAG_AVAILABLE",
-    # Tools
     "Tool",
     "ToolResult",
     "ToolRegistry",
     "ToolManager",
     "SmartToolExecutor",
+    "AgentDeclaration",
+    "AgentRegistry",
+    "load_agent_declarations",
+    "MCPConnector",
+    "MCPRegistry",
+    "AuditEvent",
+    "AuditLogger",
 ]
+
+_LAZY_IMPORTS: Dict[str, Tuple[str, str]] = {
+    "MDSA": ("mdsa.core.orchestrator", "MDSA"),
+    "IntentRouter": ("mdsa.core.router", "IntentRouter"),
+    "StateMachine": ("mdsa.core.state_machine", "StateMachine"),
+    "WorkflowState": ("mdsa.core.state_machine", "WorkflowState"),
+    "MessageBus": ("mdsa.core.communication_bus", "MessageBus"),
+    "HardwareDetector": ("mdsa.utils", "HardwareDetector"),
+    "ConfigLoader": ("mdsa.utils", "ConfigLoader"),
+    "setup_logger": ("mdsa.utils", "setup_logger"),
+    "ModelManager": ("mdsa.models", "ModelManager"),
+    "ModelConfig": ("mdsa.models", "ModelConfig"),
+    "QuantizationType": ("mdsa.models", "QuantizationType"),
+    "ModelTier": ("mdsa.models", "ModelTier"),
+    "DomainConfig": ("mdsa.domains", "DomainConfig"),
+    "DomainRegistry": ("mdsa.domains", "DomainRegistry"),
+    "DomainExecutor": ("mdsa.domains", "DomainExecutor"),
+    "PromptBuilder": ("mdsa.domains", "PromptBuilder"),
+    "ResponseValidator": ("mdsa.domains", "ResponseValidator"),
+    "create_finance_domain": ("mdsa.domains", "create_finance_domain"),
+    "create_medical_domain": ("mdsa.domains", "create_medical_domain"),
+    "create_support_domain": ("mdsa.domains", "create_support_domain"),
+    "create_technical_domain": ("mdsa.domains", "create_technical_domain"),
+    "MonitoringService": ("mdsa.monitoring", "MonitoringService"),
+    "RequestMetric": ("mdsa.monitoring", "RequestMetric"),
+    "DualRAG": ("mdsa.rag", "DualRAG"),
+    "LocalRAG": ("mdsa.rag", "LocalRAG"),
+    "GlobalRAG": ("mdsa.rag", "GlobalRAG"),
+    "RAG_AVAILABLE": ("mdsa.rag", "RAG_AVAILABLE"),
+    "Tool": ("mdsa.tools", "Tool"),
+    "ToolResult": ("mdsa.tools", "ToolResult"),
+    "ToolRegistry": ("mdsa.tools", "ToolRegistry"),
+    "ToolManager": ("mdsa.tools", "ToolManager"),
+    "SmartToolExecutor": ("mdsa.tools", "SmartToolExecutor"),
+    "AgentDeclaration": ("mdsa.agents", "AgentDeclaration"),
+    "AgentRegistry": ("mdsa.agents", "AgentRegistry"),
+    "load_agent_declarations": ("mdsa.agents", "load_agent_declarations"),
+    "MCPConnector": ("mdsa.mcp", "MCPConnector"),
+    "MCPRegistry": ("mdsa.mcp", "MCPRegistry"),
+    "AuditEvent": ("mdsa.audit", "AuditEvent"),
+    "AuditLogger": ("mdsa.audit", "AuditLogger"),
+}
+
+
+def __getattr__(name: str):
+    if name not in _LAZY_IMPORTS:
+        raise AttributeError(f"module 'mdsa' has no attribute '{name}'")
+
+    module_name, attr_name = _LAZY_IMPORTS[name]
+    module = import_module(module_name)
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value

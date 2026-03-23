@@ -11,11 +11,15 @@ Tables:
 - queries: Query history and analytics
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 from datetime import datetime
 from typing import Optional, Dict, Any
+from mdsa.core.platform_compat import apply_windows_platform_patches
+
+apply_windows_platform_patches()
+
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime,
     ForeignKey, Index, JSON, Float
@@ -46,7 +50,7 @@ class User(Base):
     username = Column(String(50), unique=True, nullable=False, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)  # bcrypt hash
-    role = Column(String(20), default="user", nullable=False)  # admin, user, viewer
+    role = Column(String(20), default="analyst", nullable=False)  # owner, admin, analyst, viewer
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

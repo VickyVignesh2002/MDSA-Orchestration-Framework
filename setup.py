@@ -1,86 +1,35 @@
 """
-MDSA Setup Configuration
+Compatibility setup entrypoint.
 
-Install with: pip install .
-Or for development: pip install -e .
+Project metadata is defined in pyproject.toml.
 """
 
-from setuptools import setup, find_packages
-from pathlib import Path
+import os
+from collections import namedtuple
 
-# Read README
-readme_file = Path(__file__).parent / "README.md"
-long_description = readme_file.read_text(encoding="utf-8") if readme_file.exists() else ""
+# Some Windows/Python 3.13 environments hang in stdlib platform WMI helpers
+# during setuptools import. Patch these early for setup/build compatibility.
+if os.name == "nt" and os.getenv("MDSA_DISABLE_WIN_WMI_PATCH", "").lower() not in {"1", "true", "yes"}:
+    import platform
 
-setup(
-    name="mdsa",
-    version="2.0.0",
-    author="MDSA Team",
-    author_email="your-email@example.com",
-    description="Multi-Domain Small Language Model Agentic Orchestration Framework",
-    long_description=long_description,
-    long_description_content_type="text/markdown",
-    url="https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework",
-    packages=find_packages(exclude=["tests", "tests.*", "docs"]),
-    classifiers=[
-        "Development Status :: 4 - Beta",
-        "Intended Audience :: Developers",
-        "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: Apache Software License",
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
-        "Programming Language :: Python :: 3.12",
-        "Programming Language :: Python :: 3.13",
-        "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    ],
-    python_requires=">=3.8",
-    install_requires=[
-        "torch>=2.0.0",
-        "transformers>=4.30.0",
-        "numpy>=1.20.0",
-        "psutil>=5.8.0",
-        # Dashboard dependencies
-        "fastapi>=0.100.0",
-        "uvicorn>=0.23.0",
-        "python-dotenv>=1.0.0",
-        "requests>=2.28.0",
-        "python-jose[cryptography]>=3.3.0",
-        "cryptography>=41.0.0",
-        "python-multipart>=0.0.6",
-        "sqlalchemy>=2.0.0",
-        # RAG dependencies
-        "chromadb>=0.4.0",
-        "sentence-transformers>=2.2.0",
-        # File parsing for RAG uploads
-        "pypdf>=4.0.0",
-        "openpyxl>=3.1.0",
-    ],
-    extras_require={
-        "quantization": [
-            "bitsandbytes>=0.41.0",
-        ],
-        "web": [
-            "streamlit>=1.28.0",
-            "plotly>=5.17.0",
-        ],
-        "dev": [
-            "pytest>=7.0.0",
-            "black>=23.0.0",
-        ],
-        "all": [
-            "bitsandbytes>=0.41.0",
-            "streamlit>=1.28.0",
-            "plotly>=5.17.0",
-        ],
-    },
-    entry_points={
-        "console_scripts": [
-            "mdsa=mdsa.cli:main",
-        ],
-    },
-    include_package_data=True,
-    zip_safe=False,
-)
+    arch = os.environ.get("PROCESSOR_ARCHITECTURE") or os.environ.get("PROCESSOR_IDENTIFIER") or "AMD64"
+    uname_result = namedtuple(
+        "uname_result",
+        ["system", "node", "release", "version", "machine", "processor"],
+    )
+    platform.win32_ver = lambda *args, **kwargs: ("Windows", "", "", "")
+    platform.system = lambda: "Windows"
+    platform.machine = lambda: arch
+    platform.processor = lambda: arch
+    platform.uname = lambda: uname_result(
+        "Windows",
+        os.environ.get("COMPUTERNAME", ""),
+        os.environ.get("OS", ""),
+        os.environ.get("PROCESSOR_REVISION", ""),
+        arch,
+        arch,
+    )
+
+from setuptools import setup
+
+setup()

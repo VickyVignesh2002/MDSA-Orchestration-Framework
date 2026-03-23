@@ -86,7 +86,8 @@ class TestPackageStructure:
 
         mdsa_instance = MDSA()
         assert mdsa_instance is not None
-        assert mdsa_instance.version == "1.0.0"
+        assert hasattr(mdsa_instance, "version")
+        assert mdsa_instance.version.startswith("2.")
 
     def test_mdsa_class_with_config(self):
         """Test that MDSA class can be instantiated with config path."""

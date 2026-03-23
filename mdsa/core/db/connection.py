@@ -8,7 +8,7 @@ Supports:
 - SQLite (development, single-file database)
 
 Author: VICKY (Vicky Vignesh) + Claude Opus 4.5
-Version: 2.0.0
+Version: 2.1.0
 """
 
 import os
@@ -16,6 +16,10 @@ import logging
 from pathlib import Path
 from typing import Generator, Optional
 from contextlib import contextmanager
+
+from mdsa.core.platform_compat import apply_windows_platform_patches
+
+apply_windows_platform_patches()
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker, Session as SQLAlchemySession
@@ -28,6 +32,46 @@ logger = logging.getLogger(__name__)
 # Global engine and session factory
 _engine = None
 _SessionLocal = None
+
+
+def _path_is_writable(path: Path) -> bool:
+    """Return True when the path can be created and written to."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".mdsa_db_write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+
+def _resolve_data_dir(preferred: Optional[Path] = None) -> Path:
+    """Resolve a writable data directory for database files."""
+    candidates = []
+
+    if preferred is not None:
+        candidates.append(Path(preferred))
+
+    env_dir = os.getenv("MDSA_DATA_DIR")
+    if env_dir:
+        env_path = Path(env_dir)
+        if env_path not in candidates:
+            candidates.append(env_path)
+
+    home_path = Path.home() / ".mdsa"
+    if home_path not in candidates:
+        candidates.append(home_path)
+
+    cwd_path = Path.cwd() / ".mdsa"
+    if cwd_path not in candidates:
+        candidates.append(cwd_path)
+
+    for candidate in candidates:
+        if _path_is_writable(candidate):
+            return candidate
+
+    return Path.cwd() / ".mdsa"
 
 
 def get_database_url() -> str:
@@ -66,8 +110,7 @@ def get_database_url() -> str:
         return f"postgresql://{user}@{host}:{port}/{name}"
 
     # Default: SQLite in user's MDSA directory
-    mdsa_dir = Path.home() / ".mdsa"
-    mdsa_dir.mkdir(parents=True, exist_ok=True)
+    mdsa_dir = _resolve_data_dir()
     db_path = mdsa_dir / "mdsa.db"
 
     return f"sqlite:///{db_path}"
@@ -285,7 +328,8 @@ def reset_database():
 def ensure_admin_user(
     username: str = "admin",
     email: str = "admin@mdsa.local",
-    password: str = None
+    password: str = None,
+    role: str = "admin",
 ) -> bool:
     """
     Ensure an admin user exists in the database.
@@ -297,11 +341,13 @@ def ensure_admin_user(
         username: Admin username
         email: Admin email
         password: Admin password (generates random if not provided)
+        role: Bootstrap role (owner/admin)
 
     Returns:
         True if admin created, False if already exists
     """
     from mdsa.core.db.models import User
+    from mdsa.auth.secure_auth import normalize_role
 
     with DatabaseSession() as db:
         # Check if any users exist
@@ -329,12 +375,16 @@ def ensure_admin_user(
             logger.error("bcrypt not installed. Run: pip install bcrypt")
             return False
 
+        role = normalize_role(role)
+        if role not in {"owner", "admin"}:
+            role = "admin"
+
         # Create admin user
         admin = User(
             username=username,
             email=email,
             password_hash=password_hash,
-            role="admin",
+            role=role,
             is_active=True
         )
 

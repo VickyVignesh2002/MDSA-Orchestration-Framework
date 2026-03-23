@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "last_updated": "2026-01-13T00:00:00Z",
+  "version": "2.1.0",
+  "last_updated": "2026-03-21T00:00:00Z",
   "description": "MDSA Framework default configuration. Domains are dynamically loaded from registered applications.",
   "orchestration": {
     "orchestrator_model": "google/bert_uncased_L-2_H-128_A-2",
@@ -39,7 +39,7 @@
       "domain_id": "general",
       "name": "General Assistant",
       "description": "Default domain for general queries when no specific domain matches",
-      "model": "ollama://llama3.2:3b",
+      "model": null,
       "keywords": [
         "help",
         "question",
