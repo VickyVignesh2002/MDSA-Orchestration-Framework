@@ -1,0 +1,39 @@
+{
+  "accuracy": 75.0,
+  "correct": 48,
+  "total": 64,
+  "domain_metrics": {
+    "medical_billing": {
+      "precision": 84.61538461538461,
+      "recall": 68.75,
+      "f1_score": 75.86206896551724,
+      "support": 16
+    },
+    "appointment_scheduling": {
+      "precision": 100.0,
+      "recall": 87.5,
+      "f1_score": 93.33333333333333,
+      "support": 16
+    },
+    "claims_processing": {
+      "precision": 100.0,
+      "recall": 50.0,
+      "f1_score": 66.66666666666667,
+      "support": 16
+    },
+    "medical_coding": {
+      "precision": 88.23529411764706,
+      "recall": 93.75,
+      "f1_score": 90.90909090909089,
+      "support": 16
+    }
+  },
+  "avg_confidence": 0.351171875,
+  "confidence_bins": {
+    "low": {
+      "accuracy": 75.0,
+      "count": 64,
+      "percentage": 100.0
+    }
+  }
+}
