@@ -25,7 +25,7 @@
 
 ### What is MDSA?
 
-MDSA (Multi-Domain Small Language Model Agentic Orchestration) is a production-ready Python framework for orchestrating domain-specialized small language models. It enables you to build intelligent applications that can:
+MDSA (Multi-Domain Small Language Model Agentic Orchestration) is a research preview of a Python framework for orchestrating domain-specialized small language models. It enables you to build intelligent applications that can:
 
 - **Route queries** to specialized domain experts automatically
 - **Manage multiple AI models** with efficient resource utilization

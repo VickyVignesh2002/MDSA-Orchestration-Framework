@@ -19,7 +19,7 @@ The framework is designed for enterprises whose query traffic falls into a fixed
 
 ## What's New in v2.1.0
 
-Version 2.1.0 is the first production-hardened release. New since v2.0.0:
+Version 2.1.0 is a research preview. The specialist agents are still in progress. New since v2.0.0:
 
 - **`mdsa.agents`** — declarative agent registry with YAML/JSON loading and schema validation
 - **`mdsa.audit`** — structured JSON Lines audit logger covering authentication, query, and configuration events
@@ -141,7 +141,7 @@ Response Validator → Audit Log → Dashboard
 
 ---
 
-## Production Features (v2.1.0)
+## Features (v2.1.0)
 
 | Feature | Module |
 |---|---|
