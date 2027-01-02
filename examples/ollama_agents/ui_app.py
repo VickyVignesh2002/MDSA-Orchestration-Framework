@@ -247,7 +247,7 @@ def _rag_query(query: str, domain: str = "global", top_k: int = 3) -> List[Dict]
     """Query dashboard's RAG (same ChromaDB used by dashboard)."""
     try:
         r = _requests.post(f"{DASHBOARD_URL}/api/rag/query",
-            params={"query": query, "domain_id": domain, "top_k": top_k},
+            json={"query": query, "domain_id": domain, "top_k": top_k},
             headers=SERVICE_HEADERS,
             timeout=10)
         if r.status_code == 200:

@@ -7,7 +7,8 @@ running the dashboard. The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 1. **Applications that report to the dashboard need a key.** Generate one with
    `openssl rand -hex 32`, then set it as `MDSA_SERVICE_KEY` for the dashboard and for
-   each application. Without it the dashboard answers 401.
+   each application. Without it the dashboard answers 401. Knowledge-base searches
+   (`POST /api/rag/query`) must also send their parameters as a JSON body.
 2. **Python 3.13 users get TinyBERT routing**, which downloads about 290 MB on first use.
    Set `MDSA_DISABLE_TINYBERT=1` to stay on keyword routing, which scored higher in our
    [benchmark](benchmarks/README.md).

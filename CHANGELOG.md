@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.1.1] - Unreleased
 
 ### Security
-- Dashboard data endpoints (`/api/requests`, `/api/requests/track`, `/api/metrics`, `/api/apps`, `/api/domains`, `/api/models`, `/api/rag*`, `/api/visualization-data`) and the `/ws/metrics` WebSocket now require a login. In 2.1.0 anyone who could reach the port could read the query history.
+- Dashboard data endpoints (`/api/requests`, `/api/requests/track`, `/api/metrics`, `/api/apps`, `/api/domains`, `/api/models`, `/api/rag*`, `/api/visualization-data`) and the `/ws/metrics` WebSocket now require a login, and `/api/requests` and `/api/rag/documents/all` an admin role. In 2.1.0 anyone who could reach the port could read the query history.
 - Uploaded document text, and tool, model and domain names, are now escaped in the admin pages. Before, a crafted document could run scripts in an administrator's browser.
 - Tool API keys are encrypted with a key generated for the installation when `MDSA_ENCRYPTION_KEY` is not set, instead of a default key published in the source. Keys saved by 2.1.0 can still be read; save them again to re-encrypt them.
 - The audit log stores the length of each query instead of its first 120 characters. Set `MDSA_AUDIT_QUERY_TEXT=1` to keep the text.
@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Action needed:** applications that report to the dashboard or query its knowledge base must send the `X-MDSA-Service-Key` header, matching `MDSA_SERVICE_KEY` in the dashboard's environment.
+- **Action needed:** `POST /api/rag/query` takes a JSON body instead of URL parameters, so query text stays out of access logs.
 - TinyBERT is no longer disabled on Python 3.13 and later, so routing behaves the same on every Python version. First use downloads about 290 MB. Keyword routing was more accurate in our benchmark; set `MDSA_DISABLE_TINYBERT=1` to use it. `MDSA_FORCE_TINYBERT` no longer has any effect.
 - Keyword confidence now reflects how clearly one domain matched: 0.9 for a single matching domain, 0.7 for a majority, 0.5 for a tie, 0.0 for no match. With the default threshold of 0.85, clear matches are answered and the rest are escalated. In 2.1.0 every query in our medical test set was escalated.
 - In keyword routing, the catch-all `general` domain is chosen only when no specific domain matches.

@@ -18,6 +18,13 @@ def _load_dashboard_app(monkeypatch, tmp_path):
     monkeypatch.setenv("MDSA_ADMIN_USERNAME", "admin")
     monkeypatch.setenv("MDSA_ADMIN_PASSWORD", "TestPass123!")
 
+    # Use an empty registry: the default one in ~/.mdsa lists the developer's real
+    # apps, and the dashboard waits for each of them to answer.
+    from mdsa.core import app_registry
+
+    registry = app_registry.MDSAAppRegistry(persist_path=str(tmp_path / "apps.json"))
+    monkeypatch.setattr(app_registry, "_global_registry", registry)
+
     from mdsa.core.config import reload_config
     from mdsa.core.db import connection as db_connection
     from mdsa.core.db import init as db_init
@@ -96,7 +103,7 @@ PROTECTED_ENDPOINTS = [
     ("GET", "/api/requests"),
     ("POST", "/api/requests/track"),
     ("GET", "/api/metrics"),
-    ("POST", "/api/rag/query?query=x"),
+    ("POST", "/api/rag/query"),
     ("GET", "/api/rag/documents/all"),
     ("GET", "/api/rag/stats"),
     ("GET", "/api/rag"),
@@ -142,3 +149,37 @@ def test_service_key_is_refused_when_not_configured(monkeypatch, tmp_path):
     with TestClient(dashboard_app.app) as client:
         response = client.post("/api/requests/track", json={}, headers={"X-MDSA-Service-Key": ""})
         assert response.status_code == 401
+
+
+def test_other_users_queries_need_an_admin(monkeypatch, tmp_path):
+    """A viewer may see metrics, but not query history or full documents."""
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    with TestClient(dashboard_app.app) as client:
+        viewer = {"id": 2, "username": "viewer", "role": "viewer"}
+        monkeypatch.setattr(dashboard_app, "secure_get_current_user", lambda token, db: viewer)
+        headers = {"Authorization": "Bearer any"}
+        assert client.get("/api/requests", headers=headers).status_code == 403
+        assert client.get("/api/rag/documents/all", headers=headers).status_code == 403
+        assert client.get("/api/metrics", headers=headers).status_code == 200
+
+
+def test_metrics_stream_stops_after_logout(monkeypatch, tmp_path):
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    with TestClient(dashboard_app.app) as client:
+        client.post("/api/auth/login", json={"username": "admin", "password": "TestPass123!"})
+        with client.websocket_connect("/ws/metrics") as socket:
+            socket.receive_json()
+            monkeypatch.setattr(dashboard_app, "secure_get_current_user", lambda token, db: None)
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+        assert closed.value.code == 1008
+
+
+def test_rag_search_takes_its_query_from_the_body(monkeypatch, tmp_path):
+    monkeypatch.setenv("MDSA_SERVICE_KEY", "service-key-for-tests")
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    key = {"X-MDSA-Service-Key": "service-key-for-tests"}
+    with TestClient(dashboard_app.app) as client:
+        assert client.post("/api/rag/query?query=secret", headers=key).status_code == 422
+        found = client.post("/api/rag/query", json={"query": "x", "domain_id": "d"}, headers=key)
+        assert found.status_code in (200, 503)

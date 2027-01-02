@@ -249,6 +249,15 @@ class MCPRegisterRequest(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
+class RagQueryRequest(BaseModel):
+    """Knowledge-base search. Sent as a body so query text stays out of URLs and access logs."""
+    query: str
+    domain_id: str = "general"
+    top_k: int = 5
+    search_local: bool = True
+    search_global: bool = True
+
+
 def _get_request_token(request: HTTPConnection) -> Optional[str]:
     """Extract a bearer token from the request header or cookie."""
     auth_header = request.headers.get("Authorization", "")
@@ -266,14 +275,14 @@ def _get_request_user(request: Request) -> Optional[Dict[str, Any]]:
     return getattr(request.state, "user", None)
 
 
-def _has_valid_session(connection: HTTPConnection) -> bool:
-    """Return True when an HTTP or WebSocket connection carries a live login session."""
+def _get_session_user(connection: HTTPConnection) -> Optional[Dict[str, Any]]:
+    """Return the user behind an HTTP or WebSocket connection's live login session."""
     token = _get_request_token(connection)
     if not token:
-        return False
+        return None
     db = get_session()
     try:
-        return bool(secure_get_current_user(token, db))
+        return secure_get_current_user(token, db) or None
     finally:
         db.close()
 
@@ -285,8 +294,17 @@ def require_api_access(request: Request) -> None:
     Used as a route dependency, not a decorator, because pages in this module also
     call these endpoint functions directly.
     """
-    if not _has_valid_session(request):
+    if not _get_session_user(request):
         raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+def require_admin_access(request: Request) -> None:
+    """Dependency: require an admin or owner, for other users' queries and full documents."""
+    user = _get_session_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not secure_has_required_role(user.get("role", ""), "admin"):
+        raise HTTPException(status_code=403, detail="Privileged role required")
 
 
 def require_service_access(request: Request) -> None:
@@ -512,7 +530,7 @@ async def welcome_page(request: Request):
     apps_list = apps_response.get('apps', [])
 
     # This page is public: visitors see totals, logged-in users see the details.
-    signed_in = _has_valid_session(request)
+    signed_in = _get_session_user(request) is not None
     if not signed_in:
         domains_list, apps_list = [], []
 
@@ -1995,13 +2013,7 @@ async def get_rag_stats():
 
 @app.post("/api/rag/query", dependencies=[Depends(require_service_access)])
 @query_rate_limit()
-async def query_rag(
-    query: str,
-    domain_id: str = "general",
-    top_k: int = 5,
-    search_local: bool = True,
-    search_global: bool = True
-):
+async def query_rag(rag_request: RagQueryRequest):
     """
     Query the centralized RAG system (accessible by all platforms).
 
@@ -2012,16 +2024,17 @@ async def query_rag(
 
     try:
         # Register domain if not exists
+        domain_id = rag_request.domain_id
         if domain_id not in dual_rag.local_rags:
             dual_rag.register_domain(domain_id)
 
         # Query RAG
         results = dual_rag.retrieve(
-            query=query,
+            query=rag_request.query,
             domain_id=domain_id,
-            top_k=top_k,
-            search_local=search_local,
-            search_global=search_global
+            top_k=rag_request.top_k,
+            search_local=rag_request.search_local,
+            search_global=rag_request.search_global
         )
 
         # Convert results to serializable format
@@ -2061,7 +2074,7 @@ async def query_rag(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/rag/documents/all", dependencies=[Depends(require_api_access)])
+@app.get("/api/rag/documents/all", dependencies=[Depends(require_admin_access)])
 @api_rate_limit()
 async def get_all_rag_documents():
     """
@@ -2240,7 +2253,7 @@ async def get_metrics():
     return aggregated_metrics
 
 
-@app.get("/api/requests", dependencies=[Depends(require_api_access)])
+@app.get("/api/requests", dependencies=[Depends(require_admin_access)])
 @api_rate_limit()
 async def get_requests(limit: int = 100):
     """Get request history"""
@@ -2500,7 +2513,7 @@ async def get_visualization_data():
 @app.websocket("/ws/metrics")
 async def metrics_websocket(websocket: WebSocket):
     """WebSocket endpoint for real-time metrics streaming"""
-    if not _has_valid_session(websocket):
+    if not _get_session_user(websocket):
         await websocket.close(code=1008)
         return
     await websocket.accept()
@@ -2539,8 +2552,16 @@ async def metrics_websocket(websocket: WebSocket):
             await websocket.send_json(metrics)
             await asyncio.sleep(2)
 
+            # Stop streaming once the user logs out or the session expires.
+            if not _get_session_user(websocket):
+                await websocket.close(code=1008)
+                break
+
     except WebSocketDisconnect:
-        active_connections.remove(websocket)
+        pass
+    finally:
+        if websocket in active_connections:
+            active_connections.remove(websocket)
 
 
 # ============================================================================
