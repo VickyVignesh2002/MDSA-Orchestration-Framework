@@ -23,6 +23,7 @@ Then open: http://localhost:9000/welcome
 
 import os
 import sys
+import hmac
 import json
 import logging
 import asyncio
@@ -49,7 +50,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
-from fastapi.requests import Request
+from fastapi.requests import HTTPConnection, Request
 from pydantic import BaseModel
 import uvicorn
 
@@ -85,7 +86,7 @@ from mdsa.core.rate_limit import (
     upload_rate_limit,
     query_rate_limit
 )
-from mdsa.audit import AuditLogger
+from mdsa.audit import AuditLogger, describe_query
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -248,7 +249,7 @@ class MCPRegisterRequest(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
-def _get_request_token(request: Request) -> Optional[str]:
+def _get_request_token(request: HTTPConnection) -> Optional[str]:
     """Extract a bearer token from the request header or cookie."""
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
@@ -263,6 +264,43 @@ def _get_request_token(request: Request) -> Optional[str]:
 def _get_request_user(request: Request) -> Optional[Dict[str, Any]]:
     """Return the authenticated user attached by the auth decorator."""
     return getattr(request.state, "user", None)
+
+
+def _has_valid_session(connection: HTTPConnection) -> bool:
+    """Return True when an HTTP or WebSocket connection carries a live login session."""
+    token = _get_request_token(connection)
+    if not token:
+        return False
+    db = get_session()
+    try:
+        return bool(secure_get_current_user(token, db))
+    finally:
+        db.close()
+
+
+def require_api_access(request: Request) -> None:
+    """
+    Dependency: require a login session.
+
+    Used as a route dependency, not a decorator, because pages in this module also
+    call these endpoint functions directly.
+    """
+    if not _has_valid_session(request):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+def require_service_access(request: Request) -> None:
+    """
+    Dependency: require a login session or the key in MDSA_SERVICE_KEY.
+
+    Lets registered applications report requests and search the knowledge base
+    by sending the key in the X-MDSA-Service-Key header.
+    """
+    expected = os.getenv("MDSA_SERVICE_KEY", "")
+    provided = request.headers.get("X-MDSA-Service-Key", "")
+    if expected and hmac.compare_digest(provided.encode(), expected.encode()):
+        return
+    require_api_access(request)
 
 
 def require_auth_db(redirect_to_login: bool = True):
@@ -473,13 +511,19 @@ async def welcome_page(request: Request):
     # Get registered apps for display
     apps_list = apps_response.get('apps', [])
 
+    # This page is public: visitors see totals, logged-in users see the details.
+    signed_in = _has_valid_session(request)
+    if not signed_in:
+        domains_list, apps_list = [], []
+
     return templates.TemplateResponse(
         "welcome.html",
         {
             "request": request,
             "stats": stats,
             "domains": domains_list,
-            "apps": apps_list
+            "apps": apps_list,
+            "signed_in": signed_in
         }
     )
 
@@ -1479,7 +1523,7 @@ async def health_check():
     }
 
 
-@app.get("/api/apps")
+@app.get("/api/apps", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_registered_apps():
     """List all registered MDSA applications"""
@@ -1505,7 +1549,7 @@ async def list_registered_apps():
     }
 
 
-@app.get("/api/domains")
+@app.get("/api/domains", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_domains():
     """List domains - prioritize running apps, then orchestrator, then config"""
@@ -1735,7 +1779,7 @@ async def register_mcp(request: Request, payload: MCPRegisterRequest):
     return {"status": "registered", "name": payload.name}
 
 
-@app.get("/api/models")
+@app.get("/api/models", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_models():
     """List all loaded models from all MDSA apps"""
@@ -1876,7 +1920,7 @@ async def list_models():
     }
 
 
-@app.get("/api/rag")
+@app.get("/api/rag", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_rag_stats():
     """Get RAG statistics - prioritize dashboard's own RAG, then registered apps"""
@@ -1949,7 +1993,7 @@ async def get_rag_stats():
 # CENTRALIZED RAG API ENDPOINTS (Platform-Agnostic)
 # ============================================================================
 
-@app.post("/api/rag/query")
+@app.post("/api/rag/query", dependencies=[Depends(require_service_access)])
 @query_rate_limit()
 async def query_rag(
     query: str,
@@ -2017,7 +2061,7 @@ async def query_rag(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/rag/documents/all")
+@app.get("/api/rag/documents/all", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_all_rag_documents():
     """
@@ -2064,7 +2108,7 @@ async def get_all_rag_documents():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/rag/stats")
+@app.get("/api/rag/stats", dependencies=[Depends(require_service_access)])
 @api_rate_limit()
 async def get_centralized_rag_stats():
     """
@@ -2103,7 +2147,7 @@ async def get_centralized_rag_stats():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/metrics")
+@app.get("/api/metrics", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_metrics():
     """Get aggregated system metrics from all MDSA apps"""
@@ -2196,7 +2240,7 @@ async def get_metrics():
     return aggregated_metrics
 
 
-@app.get("/api/requests")
+@app.get("/api/requests", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_requests(limit: int = 100):
     """Get request history"""
@@ -2207,7 +2251,7 @@ async def get_requests(limit: int = 100):
     }
 
 
-@app.post("/api/requests/track")
+@app.post("/api/requests/track", dependencies=[Depends(require_service_access)])
 async def track_request(tracking_data: Dict):
     """
     Receive request tracking data from registered applications.
@@ -2315,7 +2359,7 @@ async def process_query(request: Request, query_request: QueryRequest):
             details={
                 "domain": result_domain,
                 "latency_ms": latency_ms,
-                "query_preview": query_request.query[:120],
+                **describe_query(query_request.query),
             },
         )
 
@@ -2331,13 +2375,13 @@ async def process_query(request: Request, query_request: QueryRequest):
             outcome="error",
             details={
                 "error": str(e),
-                "query_preview": query_request.query[:120],
+                **describe_query(query_request.query),
             },
         )
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/visualization-data")
+@app.get("/api/visualization-data", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_visualization_data():
     """Get data formatted for D3.js visualizations"""
@@ -2456,6 +2500,9 @@ async def get_visualization_data():
 @app.websocket("/ws/metrics")
 async def metrics_websocket(websocket: WebSocket):
     """WebSocket endpoint for real-time metrics streaming"""
+    if not _has_valid_session(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     active_connections.append(websocket)
 

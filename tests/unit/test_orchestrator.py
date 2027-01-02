@@ -119,7 +119,7 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
         # Query with no matching keywords (will have low confidence in keyword mode)
         result = self.orchestrator.process_request("Random unrelated query")
 
-        # Should be escalated due to low confidence (0.5 < 0.85 threshold)
+        # Should be escalated due to low confidence (0.0 < 0.85 threshold)
         self.assertEqual(result['status'], 'escalated')
         self.assertTrue(result['metadata']['requires_human_review'])
 

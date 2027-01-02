@@ -1,13 +1,13 @@
 """
 Intent Router Module
 
-TinyBERT-based intent classification for domain routing with <50ms latency.
+Intent classification for domain routing: TinyBERT embeddings compared with the
+domain descriptions, or keyword matching when TinyBERT is off or unavailable.
 """
 
 import logging
 import os
 import re
-import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -20,14 +20,22 @@ AutoModel = None
 AutoTokenizer = None
 
 
-def _ml_backend_enabled() -> bool:
-    if os.getenv("MDSA_DISABLE_TINYBERT", "").lower() in {"1", "true", "yes"}:
-        return False
+# Keyword-mode confidence, by how clearly the keywords single out one domain.
+# Calibrated on the labelled queries in benchmarks/: a query matching exactly one
+# domain was routed correctly 86-98% of the time, a tie 29-50%, no match 0-50%.
+# A majority (most, but not the only, matches) was seen too rarely to trust.
+KEYWORD_CONFIDENCE_UNIQUE = 0.9
+KEYWORD_CONFIDENCE_MAJORITY = 0.7
+KEYWORD_CONFIDENCE_TIE = 0.5
+KEYWORD_CONFIDENCE_NONE = 0.0
 
-    force_enable = os.getenv("MDSA_FORCE_TINYBERT", "").lower() in {"1", "true", "yes"}
-    if sys.version_info >= (3, 13) and not force_enable:
-        return False
-    return True
+# Catch-all domain: only chosen by keywords when no specific domain matches.
+CATCH_ALL_DOMAIN = "general"
+
+
+def _ml_backend_enabled() -> bool:
+    """Return False when TinyBERT is switched off with MDSA_DISABLE_TINYBERT."""
+    return os.getenv("MDSA_DISABLE_TINYBERT", "").lower() not in {"1", "true", "yes"}
 
 
 # Backward-compatible flag used by existing tests and callers that patch
@@ -37,14 +45,16 @@ TORCH_AVAILABLE = _ml_backend_enabled()
 
 class IntentRouter:
     """
-    Intent classification router using TinyBERT for <50ms latency.
+    Intent classification router.
 
-    Features:
-    - TinyBERT (67M params) runs on CPU
-    - <50ms classification latency (P99)
-    - 95%+ accuracy target
-    - Keyword fallback for simple cases
-    - Confidence-based routing
+    Two backends, reported by the ``backend`` property:
+    - "tinybert": cosine similarity between pretrained TinyBERT (67M params)
+      embeddings of the query and of each domain description, with a keyword
+      override. The model is not fine-tuned. First use downloads about 290 MB.
+    - "keyword": keyword matching. Used when MDSA_DISABLE_TINYBERT=1 or when the
+      model cannot be loaded.
+
+    Measured accuracy of both is in benchmarks/README.md.
 
     Example:
         >>> router = IntentRouter()
@@ -88,6 +98,13 @@ class IntentRouter:
 
         logger.info(f"IntentRouter initialized (model: {model_name}, device: {device})")
 
+    @property
+    def backend(self) -> str:
+        """Backend in use: "tinybert", "keyword", or "not_loaded" before first use."""
+        if self.model is not None and self.tokenizer is not None:
+            return "tinybert"
+        return "keyword" if self._model_loaded else "not_loaded"
+
     def _load_model(self):
         """Lazy load TinyBERT model."""
         if self._model_loaded:
@@ -95,8 +112,7 @@ class IntentRouter:
 
         if not TORCH_AVAILABLE or not _ml_backend_enabled():
             logger.warning(
-                "TinyBERT backend disabled for this runtime. "
-                "Set MDSA_FORCE_TINYBERT=1 to force-enable."
+                "TinyBERT is disabled (MDSA_DISABLE_TINYBERT); using keyword routing."
             )
             self._model_loaded = True
             return
@@ -343,27 +359,30 @@ class IntentRouter:
             tuple: (domain_name, confidence_score)
         """
         query_lower = query.lower()
+        scores = {
+            name: sum(keyword.lower() in query_lower for keyword in info['keywords'])
+            for name, info in self.domains.items()
+        }
 
-        # Count keyword matches for each domain
-        domain_scores = {}
-        for domain_name, domain_info in self.domains.items():
-            score = 0
-            for keyword in domain_info['keywords']:
-                if keyword.lower() in query_lower:
-                    score += 1
+        # Rank the catch-all only when no specific domain matched.
+        specific = {n: c for n, c in scores.items() if n != CATCH_ALL_DOMAIN}
+        ranked = specific if any(specific.values()) else scores
+        matched = [count for count in ranked.values() if count > 0]
 
-            domain_scores[domain_name] = score
-
-        # Find best match
-        if not any(domain_scores.values()):
-            # No keyword matches - return first domain with low confidence
-            best_domain = list(self.domains.keys())[0]
-            confidence = 0.5
+        if not matched:
+            best_domain = (
+                CATCH_ALL_DOMAIN if CATCH_ALL_DOMAIN in self.domains
+                else next(iter(self.domains))
+            )
+            confidence = KEYWORD_CONFIDENCE_NONE
         else:
-            best_domain = max(domain_scores, key=domain_scores.get)
-            # Normalize confidence based on keyword matches
-            max_keywords = len(self.domains[best_domain]['keywords'])
-            confidence = min(domain_scores[best_domain] / max(max_keywords, 1), 1.0)
+            best_domain = max(ranked, key=ranked.get)
+            if len(matched) == 1:
+                confidence = KEYWORD_CONFIDENCE_UNIQUE
+            elif matched.count(max(matched)) > 1:
+                confidence = KEYWORD_CONFIDENCE_TIE
+            else:
+                confidence = KEYWORD_CONFIDENCE_MAJORITY
 
         logger.debug(f"Keyword classification: {best_domain} (conf={confidence:.3f})")
 

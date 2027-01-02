@@ -72,7 +72,7 @@ def test_chatbot_running():
             log_test("Chatbot Running", "FAIL", f"Status {response.status_code}", duration)
             return False
     except Exception as e:
-        log_test("Chatbot Running", "SKIP", f"Start chatbot first: python chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py", 0)
+        log_test("Chatbot Running", "SKIP", f"Start chatbot first: python examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py", 0)
         return False
 
 def test_domain_embedding_cache():
@@ -95,7 +95,7 @@ def test_domain_embedding_cache():
 
 def test_response_cache():
     """Test if response cache is implemented in chatbot"""
-    chatbot_file = Path("chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py")
+    chatbot_file = Path("examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py")
 
     if not chatbot_file.exists():
         log_test("Response Cache", "FAIL", "Chatbot file not found", 0)
@@ -131,7 +131,7 @@ def test_tracking_endpoint():
 
 def test_tracking_integration():
     """Test if chatbot sends tracking data"""
-    chatbot_file = Path("chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py")
+    chatbot_file = Path("examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py")
 
     if not chatbot_file.exists():
         log_test("Tracking Integration", "FAIL", "Chatbot file not found", 0)
@@ -237,7 +237,7 @@ def main():
     if not dashboard_running:
         print("1. Start dashboard: python mdsa/ui/dashboard/app.py")
     if not chatbot_running:
-        print("2. Start chatbot: python chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py")
+        print("2. Start chatbot: python examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py")
 
     if dashboard_running and chatbot_running:
         print("✓ All servers running!")

@@ -471,7 +471,7 @@ class MDSAConfig(BaseModel):
         description="Runtime environment"
     )
     debug: bool = Field(default=False, description="Debug mode")
-    version: str = Field(default="2.1.0", description="MDSA version")
+    version: str = Field(default="2.1.1", description="MDSA version")
 
     # Component configs
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)

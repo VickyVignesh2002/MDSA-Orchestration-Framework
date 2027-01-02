@@ -12,7 +12,7 @@ Connections:
   6. WS Monitor     — subscribes to dashboard /ws/metrics
 
 Run:
-    python demo_ollama_agents/ui_app.py
+    python examples/ollama_agents/ui_app.py
     # open http://localhost:7860
 
 Dashboard:
@@ -31,21 +31,25 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator, Dict, List, Optional, Any
+from urllib.parse import urlsplit
 
 import requests as _requests
 import uvicorn
 from fastapi import FastAPI, Request, UploadFile, File, Form
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 
 # ── paths ────────────────────────────────────────────────────────────────────
-ROOT       = Path(__file__).parent.parent          # version_1/
-V02_DIR    = ROOT / "MDSA-v02 final"
-CONFIG_PATH = V02_DIR / "mdsa" / "config" / "mdsa_config.json"
+ROOT       = Path(__file__).resolve().parents[2]   # repository root
+CONFIG_PATH = ROOT / "mdsa" / "config" / "mdsa_config.json"
 AGENTS_FILE = Path(__file__).parent / "agents.yaml"
 sys.path.insert(0, str(ROOT))
 
 # ── dashboard ─────────────────────────────────────────────────────────────────
 DASHBOARD_URL  = os.getenv("MDSA_DASHBOARD_URL", "http://localhost:9001")
+# Same value as MDSA_SERVICE_KEY in the dashboard's environment; needed for
+# request tracking and knowledge-base search.
+SERVICE_HEADERS = {"X-MDSA-Service-Key": os.getenv("MDSA_SERVICE_KEY", "")}
 APP_ID         = "mdsa-demo-ui"
 APP_PORT       = 7860
 APP_BASE_URL   = f"http://localhost:{APP_PORT}"
@@ -144,7 +148,6 @@ def _register_with_dashboard():
     global _dashboard_connected
     try:
         # Use the shared file-based registry (same one dashboard reads)
-        sys.path.insert(0, str(V02_DIR))
         from mdsa.core.app_registry import get_registry
         registry = get_registry()
         registry.register_app(
@@ -177,6 +180,7 @@ def _track_to_dashboard(query: str, domain: str, status: str,
                 "latency_ms":      latency_ms,
                 "response_preview": response_preview[:100],
             },
+            headers=SERVICE_HEADERS,
             timeout=2,
         )
     except Exception:
@@ -243,16 +247,33 @@ def _rag_query(query: str, domain: str = "global", top_k: int = 3) -> List[Dict]
     """Query dashboard's RAG (same ChromaDB used by dashboard)."""
     try:
         r = _requests.post(f"{DASHBOARD_URL}/api/rag/query",
-            json={"query": query, "domain": domain, "top_k": top_k},
+            params={"query": query, "domain_id": domain, "top_k": top_k},
+            headers=SERVICE_HEADERS,
             timeout=10)
         if r.status_code == 200:
-            return r.json().get("results", [])
+            found = r.json()
+            return [doc for scope in ("local", "global")
+                    for doc in found.get(scope, {}).get("documents", [])][:top_k]
     except Exception:
         pass
     return []
 
 # ── FastAPI app ───────────────────────────────────────────────────────────────
 app = FastAPI(title="MDSA Agent Demo")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+
+@app.middleware("http")
+async def reject_cross_site_posts(request: Request, call_next):
+    """Only accept JSON POSTs sent by this page, not by other sites."""
+    if request.method == "POST":
+        origin = request.headers.get("origin")
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"error": "cross-origin request"}, status_code=403)
+        if content_type != "application/json":
+            return JSONResponse({"error": "expected application/json"}, status_code=415)
+    return await call_next(request)
 
 @app.on_event("startup")
 async def startup():
@@ -446,7 +467,8 @@ async def rag_query_proxy(req: Request):
 @app.get("/api/rag/stats")
 async def rag_stats_proxy():
     try:
-        r = _requests.get(f"{DASHBOARD_URL}/api/rag/stats", timeout=5)
+        r = _requests.get(f"{DASHBOARD_URL}/api/rag/stats",
+                          headers=SERVICE_HEADERS, timeout=5)
         if r.status_code == 200:
             return r.json()
     except Exception:
@@ -747,7 +769,7 @@ HTML = r"""<!DOCTYPE html>
       <div class="monitor-grid" id="dash-monitor-area">
         <div class="monitor-card" style="grid-column:1/4">
           <div class="monitor-title">Dashboard Requests (from all apps)</div>
-          <div class="req-list" id="dash-req-list"><div class="empty">Loading from dashboard…</div></div>
+          <div class="req-list" id="dash-req-list"><div class="empty">Requests are sent to the dashboard. <a href="http://localhost:9001/admin/monitor" target="_blank">Open its monitor</a> (login required).</div></div>
         </div>
       </div>
       <div class="monitor-grid">
@@ -777,6 +799,14 @@ HTML = r"""<!DOCTYPE html>
 </div>
 
 <script>
+// html`...` escapes every ${value} unless it is itself html`...` output.
+class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
+const render = v => v instanceof Safe ? v.s
+  : Array.isArray(v) ? v.map(render).join('')
+  : String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const html = (parts, ...values) =>
+  new Safe(parts.reduce((out, part, i) => out + render(values[i-1]) + part));
+
 const DOMAIN_COLORS = {medical:"#C85250",finance:"#2A7D4F",it_support:"#2762A8"};
 const DOMAIN_LABELS = {medical:"Medical",finance:"Finance",it_support:"IT Support"};
 const history = [];
@@ -795,13 +825,13 @@ function sq(q) { document.getElementById('query-input').value=q; }
 // ── Agents / Models ───────────────────────────────────────────────────────────
 async function loadAgents() {
   const d = await (await fetch('/api/agents')).json();
-  document.getElementById('agent-list').innerHTML = d.agents.map(a=>`
+  document.getElementById('agent-list').innerHTML = d.agents.map(a=>html`
     <div class="agent-card" style="border-left-color:${a.color}">
       <div class="agent-name">${a.name}<span class="domain-label" style="background:${a.color}">${DOMAIN_LABELS[a.domain]||a.domain}</span></div>
       <div class="agent-spec">${a.specialty}</div>
       <div class="agent-model">${a.model}</div>
     </div>`).join('');
-  document.getElementById('model-list').innerHTML = Object.entries(d.domain_models).map(([dom,m])=>`
+  document.getElementById('model-list').innerHTML = Object.entries(d.domain_models).map(([dom,m])=>html`
     <div style="display:flex;align-items:center;gap:7px;padding:6px 8px;background:#fff;border-radius:6px;margin-bottom:5px;border-left:3px solid ${DOMAIN_COLORS[dom]||'#ccc'};box-shadow:0 1px 4px rgba(0,0,0,.07)">
       <div style="font-size:.7rem;font-weight:700;color:${DOMAIN_COLORS[dom]};min-width:64px">${DOMAIN_LABELS[dom]||dom}</div>
       <div style="font-size:.67rem;color:#555;font-family:monospace">${m}</div>
@@ -841,7 +871,7 @@ async function submitQuery() {
   if (!q) return;
   const btn = document.getElementById('submit-btn');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span>';
-  document.getElementById('result-area').innerHTML=`
+  document.getElementById('result-area').innerHTML=html`
     <div class="result-card">
       <div class="result-header"><span class="spinner"></span><span style="font-size:.82rem;color:var(--muted)">Routing…</span></div>
       <div class="result-body" style="color:var(--muted);font-size:.82rem">Waiting for response…</div>
@@ -857,15 +887,15 @@ async function submitQuery() {
         const p = JSON.parse(line.slice(6));
         if(p.type==='meta') {
           meta=p;
-          document.getElementById('result-area').innerHTML=`
+          document.getElementById('result-area').innerHTML=html`
             <div class="result-card">
               <div class="result-header">
                 <span class="chip domain" style="background:${meta.color}">${DOMAIN_LABELS[meta.domain]||meta.domain}</span>
                 <span class="chip agent">${meta.agent}</span>
                 <span class="chip model">${meta.model}</span>
                 <span class="chip conf">conf ${(meta.confidence*100).toFixed(0)}%</span>
-                ${meta.rag_hits>0?`<span class="chip rag">RAG ${meta.rag_hits} hits</span>`:''}
-                ${meta.dashboard_connected?'<span class="pill" style="background:#e8f5ee;color:#2A7D4F;border:1px solid #2A7D4F">Tracked</span>':''}
+                ${meta.rag_hits>0?html`<span class="chip rag">RAG ${meta.rag_hits} hits</span>`:''}
+                ${meta.dashboard_connected?html`<span class="pill" style="background:#e8f5ee;color:#2A7D4F;border:1px solid #2A7D4F">Tracked</span>`:''}
                 <span class="lat">${meta.latency_ms}ms routing</span>
               </div>
               <div class="result-body streaming" id="rb"></div>
@@ -881,7 +911,7 @@ async function submitQuery() {
     if(meta) history.unshift({query:q,...meta,response:txt,ts:new Date().toLocaleTimeString()});
     loadStats();
   } catch(e) {
-    document.getElementById('result-area').innerHTML=`<div class="result-card"><div class="result-body" style="color:var(--accent)">Error: ${e.message}</div></div>`;
+    document.getElementById('result-area').innerHTML=html`<div class="result-card"><div class="result-body" style="color:var(--accent)">Error: ${e.message}</div></div>`;
   }
   btn.disabled=false; btn.textContent='Send';
 }
@@ -896,14 +926,14 @@ document.addEventListener('DOMContentLoaded',()=>{
 function renderHistory() {
   const el=document.getElementById('history-list');
   if(!history.length){el.innerHTML='<div class="empty">No queries yet.</div>';return;}
-  el.innerHTML=history.map((h,i)=>`
+  el.innerHTML=history.map((h,i)=>html`
     <div class="history-item" onclick="restoreQuery(${i})">
       <div class="history-q">${h.query}</div>
       <div class="history-meta">
         <span style="color:${h.color};font-weight:700">${DOMAIN_LABELS[h.domain]||h.domain}</span>
         &nbsp;·&nbsp;${h.agent}&nbsp;·&nbsp;${h.model}
         &nbsp;·&nbsp;conf ${(h.confidence*100).toFixed(0)}%
-        ${h.rag_hits>0?`&nbsp;·&nbsp;<span style="color:#2A7D4F">RAG ${h.rag_hits} hits</span>`:''}
+        ${h.rag_hits>0?html`&nbsp;·&nbsp;<span style="color:#2A7D4F">RAG ${h.rag_hits} hits</span>`:''}
         &nbsp;·&nbsp;${h.latency_ms}ms&nbsp;·&nbsp;${h.ts}
       </div>
     </div>`).join('');
@@ -912,7 +942,7 @@ function restoreQuery(i) {
   const h=history[i];
   document.getElementById('query-input').value=h.query;
   showTab('query',document.querySelectorAll('.tab')[0]);
-  document.getElementById('result-area').innerHTML=`
+  document.getElementById('result-area').innerHTML=html`
     <div class="result-card">
       <div class="result-header">
         <span class="chip domain" style="background:${h.color}">${DOMAIN_LABELS[h.domain]||h.domain}</span>
@@ -932,7 +962,7 @@ async function loadMonitor() {
     const d = await (await fetch('/api/metrics')).json();
     const reqs = d.requests || [];
     document.getElementById('req-list').innerHTML = reqs.length
-      ? [...reqs].reverse().slice(0,20).map(r=>`
+      ? [...reqs].reverse().slice(0,20).map(r=>html`
           <div class="req-item" style="border-left-color:${DOMAIN_COLORS[r.domain]||'#ccc'}">
             <div class="req-q">${r.query}</div>
             <div class="req-meta">${DOMAIN_LABELS[r.domain]||r.domain} &nbsp;·&nbsp; ${r.agent} &nbsp;·&nbsp; ${r.model} &nbsp;·&nbsp; ${r.latency_ms}ms &nbsp;·&nbsp; ${r.ts}</div>
@@ -941,7 +971,7 @@ async function loadMonitor() {
 
     // Domain distribution
     document.getElementById('domain-dist').innerHTML = Object.entries(d.domain_distribution||d.active_domains||{}).length
-      ? Object.entries(d.domain_distribution||{}).map(([dom,cnt])=>`
+      ? Object.entries(d.domain_distribution||{}).map(([dom,cnt])=>html`
           <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px">
             <div style="font-size:.72rem;font-weight:700;color:${DOMAIN_COLORS[dom]||'#888'};min-width:70px">${DOMAIN_LABELS[dom]||dom}</div>
             <div style="flex:1;background:var(--surface);border-radius:3px;height:6px">
@@ -952,32 +982,17 @@ async function loadMonitor() {
       : '<div class="empty">No data.</div>';
 
     // System stats
-    document.getElementById('sys-stats').innerHTML = `
+    document.getElementById('sys-stats').innerHTML = html`
       <div class="status-row"><span class="status-label">Total</span><span class="status-val">${d.total_requests}</span></div>
       <div class="status-row"><span class="status-label">Success</span><span class="status-val status-ok">${d.successful}</span></div>
       <div class="status-row"><span class="status-label">Failed</span><span class="status-val">${d.failed}</span></div>
       <div class="status-row"><span class="status-label">Avg latency</span><span class="status-val">${d.avg_latency_ms}ms</span></div>`;
   } catch(e) {}
 
-  // Dashboard requests
-  try {
-    const dd = await (await fetch('http://localhost:9001/api/requests?limit=15')).json();
-    const dreqs = (dd.requests||[]).filter(r=>r.app_id===undefined||r.app_id===null||r.app_id==='mdsa-demo-ui'||true);
-    document.getElementById('dash-req-list').innerHTML = dreqs.length
-      ? [...dreqs].reverse().slice(0,15).map(r=>`
-          <div class="req-item" style="border-left-color:${DOMAIN_COLORS[r.domain]||'#ccc'}">
-            <div class="req-q">${r.query||'—'}</div>
-            <div class="req-meta">${DOMAIN_LABELS[r.domain]||r.domain||'—'} &nbsp;·&nbsp; ${r.app_id||'dashboard'} &nbsp;·&nbsp; ${r.latency_ms||0}ms &nbsp;·&nbsp; ${r.timestamp?.slice(11,19)||'—'}</div>
-          </div>`).join('')
-      : '<div class="empty">No requests from dashboard yet.</div>';
-  } catch(e) {
-    document.getElementById('dash-req-list').innerHTML = '<div class="empty">Dashboard not connected — start it on port 9001.</div>';
-  }
-
   // RAG stats
   try {
     const rs = await (await fetch('/api/rag/stats')).json();
-    document.getElementById('rag-stats-panel').innerHTML = `
+    document.getElementById('rag-stats-panel').innerHTML = html`
       <div class="status-row"><span class="status-label">Total docs</span><span class="status-val">${rs.total_documents||rs.documents||0}</span></div>
       <div class="status-row"><span class="status-label">ChromaDB</span><span class="status-val ${rs.chromadb_enabled?'status-ok':'status-err'}">${rs.chromadb_enabled?'Active':'In-memory'}</span></div>
       <div class="status-row"><span class="status-label">Source</span><span class="status-val" style="font-size:.65rem">Dashboard RAG</span></div>
@@ -993,15 +1008,15 @@ async function runBenchmark() {
   const st=document.getElementById('bench-status');
   btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Running…'; st.textContent='Running 15 queries…';
   try {
-    const d = await (await fetch('/api/benchmark',{method:'POST'})).json();
+    const d = await (await fetch('/api/benchmark',{method:'POST',headers:{'Content-Type':'application/json'}})).json();
     st.textContent=`Done — ${d.correct}/${d.total} correct`;
-    const domainCards = Object.entries(d.per_domain).map(([dom,s])=>`
+    const domainCards = Object.entries(d.per_domain).map(([dom,s])=>html`
       <div class="bench-card" style="border-top-color:${s.color}">
         <div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:${s.color};margin-bottom:5px">${DOMAIN_LABELS[dom]||dom}</div>
         <div class="bench-acc" style="color:${s.color}">${s.accuracy}%</div>
         <div class="bench-sub">${s.correct}/${s.total} &nbsp;·&nbsp; ${s.median_ms}ms median</div>
-      </div>`).join('');
-    const rows = d.queries.map(r=>`
+      </div>`);
+    const rows = d.queries.map(r=>html`
       <tr>
         <td><span style="color:${DOMAIN_COLORS[r.label]||'#888'};font-weight:700;font-size:.68rem">${DOMAIN_LABELS[r.label]||r.label}</span></td>
         <td>${r.query}</td>
@@ -1009,8 +1024,8 @@ async function runBenchmark() {
         <td class="${r.correct?'tick':'cross'}">${r.correct?'✓':'✗'}</td>
         <td>${(r.confidence*100).toFixed(0)}%</td>
         <td>${r.latency_ms}ms</td>
-      </tr>`).join('');
-    document.getElementById('bench-results').innerHTML=`
+      </tr>`);
+    document.getElementById('bench-results').innerHTML=html`
       <div style="display:flex;align-items:center;gap:14px;padding:12px 0">
         <div style="font-size:2.2rem;font-weight:800;color:var(--primary)">${d.overall_accuracy}%</div>
         <div><div style="font-size:.85rem;font-weight:700">Overall accuracy</div>

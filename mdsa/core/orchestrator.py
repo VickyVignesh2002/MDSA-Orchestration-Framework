@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, List
 
 from mdsa.agents import AgentRegistry, load_agent_declarations
-from mdsa.audit import AuditLogger
+from mdsa.audit import AuditLogger, describe_query
 from mdsa.core.communication_bus import MessageBus, MessageType
 from mdsa.core.router import IntentRouter
 from mdsa.core.state_machine import StateMachine, WorkflowState
@@ -99,7 +99,7 @@ class TinyBERTOrchestrator:
         self.config = self._load_config(config_path)
         self.version = str(
             self.config.get("framework", {}).get("version")
-            or self.config.get("version", "2.1.0")
+            or self.config.get("version", "2.1.1")
         )
 
         # Hardware detection
@@ -222,7 +222,7 @@ class TinyBERTOrchestrator:
         if not isinstance(framework, dict):
             framework = {"name": "MDSA"}
         if "version" not in framework:
-            framework["version"] = str(normalized.get("version", "2.1.0"))
+            framework["version"] = str(normalized.get("version", "2.1.1"))
         normalized["framework"] = framework
         return normalized
 
@@ -278,7 +278,7 @@ class TinyBERTOrchestrator:
         return self._normalize_config({
             'framework': {
                 'name': 'MDSA',
-                'version': '2.1.0'
+                'version': '2.1.1'
             },
             'orchestrator': {
                 'confidence_threshold': 0.85,
@@ -574,7 +574,7 @@ class TinyBERTOrchestrator:
                 action="request_received",
                 resource="orchestrator.process_request",
                 outcome="started",
-                details={"correlation_id": correlation_id, "query_preview": query[:120]},
+                details={"correlation_id": correlation_id, **describe_query(query)},
             )
 
             # Phase 8: Check query complexity for hybrid routing
@@ -597,7 +597,7 @@ class TinyBERTOrchestrator:
             domain, confidence = self.router.classify(query)
 
             self.logger.info(
-                f"Query classified (TinyBERT): domain={domain}, confidence={confidence:.3f}, "
+                f"Query classified ({self.router.backend}): domain={domain}, confidence={confidence:.3f}, "
                 f"query='{query[:50]}...'"
             )
 
@@ -665,6 +665,7 @@ class TinyBERTOrchestrator:
                     'metadata': {
                         'domain': domain,
                         'confidence': confidence,
+                        'router': self.router.backend,
                         'correlation_id': correlation_id,
                         'latency_ms': latency_ms,
                         'validation': pre_validation.to_dict(),
@@ -848,6 +849,7 @@ class TinyBERTOrchestrator:
                 'metadata': {
                     'domain': domain,
                     'confidence': confidence,
+                    'router': self.router.backend,
                     'latency_ms': latency_ms,
                     'correlation_id': correlation_id,
                     'state_history': [s.value for s in self.state_machine.get_state_history()],
@@ -977,6 +979,7 @@ class TinyBERTOrchestrator:
             'metadata': {
                 'domain': domain,
                 'confidence': confidence,
+                'router': self.router.backend,
                 'threshold': self.config.get('orchestrator', {}).get('confidence_threshold', 0.85),
                 'correlation_id': correlation_id,
                 'requires_human_review': True,
@@ -1188,6 +1191,7 @@ class TinyBERTOrchestrator:
                     'description': task.description,
                     'domain': domain,
                     'confidence': confidence,
+                    'router': self.router.backend,
                     'query': task.query,
                     'tools_used': task.tools_needed,
                     'status': 'completed'

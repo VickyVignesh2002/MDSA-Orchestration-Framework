@@ -60,7 +60,7 @@
         </div>
         {% else %}
         <div class="empty-state">
-            <p>No applications registered yet. Start your MDSA-powered application to see it appear here.</p>
+            {% if signed_in %}<p>No applications registered yet. Start your MDSA-powered application to see it appear here.</p>{% else %}<p><a href="/login">Log in</a> to see registered applications.</p>{% endif %}
             <p style="margin-top: 20px; color: #666;">
                 Applications automatically register when they call <code>register_current_app()</code>
             </p>
@@ -98,7 +98,7 @@
         </div>
         {% else %}
         <div class="empty-state">
-            <p>No domains registered yet.</p>
+            {% if signed_in %}<p>No domains registered yet.</p>{% else %}<p><a href="/login">Log in</a> to see domains.</p>{% endif %}
         </div>
         {% endif %}
 

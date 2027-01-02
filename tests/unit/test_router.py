@@ -98,7 +98,7 @@ class TestIntentRouter(unittest.TestCase):
 
         # Should return first domain with low confidence
         self.assertIn(domain, ["finance", "support"])
-        self.assertEqual(confidence, 0.5)
+        self.assertEqual(confidence, 0.0)
 
     def test_keyword_classification_case_insensitive(self):
         """Test keyword classification is case-insensitive."""
@@ -213,7 +213,7 @@ class TestIntentRouterEdgeCases(unittest.TestCase):
         domain, confidence = router.classify("")
 
         self.assertEqual(domain, "finance")
-        self.assertEqual(confidence, 0.5)  # No matches
+        self.assertEqual(confidence, 0.0)  # No matches
 
     def test_very_long_query(self):
         """Test classification with very long query."""

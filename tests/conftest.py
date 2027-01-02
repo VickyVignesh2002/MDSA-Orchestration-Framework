@@ -4,6 +4,12 @@ Pytest Configuration and Shared Fixtures for MDSA Test Suite
 Provides reusable fixtures for testing MDSA framework components.
 """
 
+import os
+
+# Keep the suite offline and fast: routing tests use the keyword backend unless
+# a test opts in. Must be set before mdsa is imported.
+os.environ.setdefault("MDSA_DISABLE_TINYBERT", "1")
+
 import pytest
 import pytest_asyncio
 import asyncio

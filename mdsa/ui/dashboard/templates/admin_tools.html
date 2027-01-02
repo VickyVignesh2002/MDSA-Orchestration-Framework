@@ -459,6 +459,10 @@
     </div>
 
     <script>
+        // Escape untrusted text (uploaded documents, app and tool names) for HTML.
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    </script>
+    <script>
         let tools = [];
         let editingToolId = null;
 
@@ -496,23 +500,23 @@
             grid.innerHTML = tools.map(tool => `
                 <div class="tool-card ${tool.enabled ? '' : 'disabled'}">
                     <div class="tool-header">
-                        <div class="tool-name">${tool.name}</div>
+                        <div class="tool-name">${esc(tool.name)}</div>
                         <span class="tool-status ${tool.enabled ? 'enabled' : 'disabled'}">
                             ${tool.enabled ? 'Enabled' : 'Disabled'}
                         </span>
                     </div>
                     <div class="tool-description">
-                        ${tool.description || 'No description provided'}
+                        ${esc(tool.description || 'No description provided')}
                     </div>
                     <div class="tool-params">
                         <h4>Configuration</h4>
                         <div class="param-item">
                             <strong>Type:</strong>
-                            <span>${tool.type}</span>
+                            <span>${esc(tool.type)}</span>
                         </div>
                         <div class="param-item">
                             <strong>Endpoint:</strong>
-                            <span>${tool.endpoint}</span>
+                            <span>${esc(tool.endpoint)}</span>
                         </div>
                         <div class="param-item">
                             <strong>API Key:</strong>
@@ -520,11 +524,11 @@
                         </div>
                     </div>
                     <div class="tool-actions">
-                        <button class="btn btn-edit" onclick="editTool('${tool.id}')">Edit</button>
-                        <button class="btn btn-toggle" onclick="toggleTool('${tool.id}', ${!tool.enabled})">
+                        <button class="btn btn-edit" data-id="${esc(tool.id)}" onclick="editTool(this.dataset.id)">Edit</button>
+                        <button class="btn btn-toggle" data-id="${esc(tool.id)}" onclick="toggleTool(this.dataset.id, ${!tool.enabled})">
                             ${tool.enabled ? 'Disable' : 'Enable'}
                         </button>
-                        <button class="btn btn-delete" onclick="deleteTool('${tool.id}')">Delete</button>
+                        <button class="btn btn-delete" data-id="${esc(tool.id)}" onclick="deleteTool(this.dataset.id)">Delete</button>
                     </div>
                 </div>
             `).join('');

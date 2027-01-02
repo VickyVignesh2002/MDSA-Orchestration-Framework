@@ -5,7 +5,9 @@ Tests for the FastAPI dashboard auth flow and query schema.
 import importlib
 import sys
 
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 
 def _load_dashboard_app(monkeypatch, tmp_path):
@@ -88,3 +90,55 @@ def test_api_query_returns_top_level_domain(monkeypatch, tmp_path):
         assert payload["domain"] == "finance"
         assert payload["metadata"]["domain"] == "finance"
         assert payload["response"] == "dummy response"
+
+
+PROTECTED_ENDPOINTS = [
+    ("GET", "/api/requests"),
+    ("POST", "/api/requests/track"),
+    ("GET", "/api/metrics"),
+    ("POST", "/api/rag/query?query=x"),
+    ("GET", "/api/rag/documents/all"),
+    ("GET", "/api/rag/stats"),
+    ("GET", "/api/rag"),
+    ("GET", "/api/apps"),
+    ("GET", "/api/domains"),
+    ("GET", "/api/models"),
+    ("GET", "/api/visualization-data"),
+]
+
+
+def test_data_endpoints_require_login_or_service_key(monkeypatch, tmp_path):
+    """Query history and knowledge-base content must not be public."""
+    monkeypatch.setenv("MDSA_SERVICE_KEY", "service-key-for-tests")
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    record = {"query": "patient record", "domain": "medical", "status": "ok"}
+    key = {"X-MDSA-Service-Key": "service-key-for-tests"}
+
+    with TestClient(dashboard_app.app) as client:
+        for method, url in PROTECTED_ENDPOINTS:
+            assert client.request(method, url, json=record).status_code == 401, url
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/ws/metrics") as socket:
+                socket.receive_json()
+        assert client.get("/api/health").status_code == 200
+
+        # A service key lets registered apps push and search, but not read history.
+        assert client.post("/api/requests/track", json=record, headers=key).status_code == 200
+        bad = {"X-MDSA-Service-Key": "wrong"}
+        assert client.post("/api/requests/track", json=record, headers=bad).status_code == 401
+        assert client.get("/api/requests", headers=key).status_code == 401
+
+        client.post("/api/auth/login", json={"username": "admin", "password": "TestPass123!"})
+        history = client.get("/api/requests")
+        assert history.status_code == 200
+        assert history.json()["requests"][-1]["query"] == "patient record"
+        with client.websocket_connect("/ws/metrics") as socket:
+            assert "requests" in socket.receive_json()
+
+
+def test_service_key_is_refused_when_not_configured(monkeypatch, tmp_path):
+    monkeypatch.delenv("MDSA_SERVICE_KEY", raising=False)
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    with TestClient(dashboard_app.app) as client:
+        response = client.post("/api/requests/track", json={}, headers={"X-MDSA-Service-Key": ""})
+        assert response.status_code == 401
