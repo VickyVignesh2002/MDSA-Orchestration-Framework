@@ -1,12 +1,21 @@
 """
-Secure encryption utilities for tool API keys
-Uses AES-256 encryption with a secret key
+Encryption utilities for tool API keys (Fernet: AES-128-CBC with HMAC-SHA256).
 """
 
-import os
+import base64
 import hashlib
-from cryptography.fernet import Fernet
+import os
+from cryptography.fernet import Fernet, MultiFernet
 from typing import Optional
+
+# Default key used up to 2.1.0. It is public, so it only serves to read values
+# saved by those versions; nothing is encrypted with it any more.
+LEGACY_DEFAULT_KEY = 'mdsa-tool-encryption-secret-change-in-production'
+
+
+def _fernet_key(secret: str) -> bytes:
+    """Derive a Fernet key from a secret of any length."""
+    return base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
 
 
 class ToolEncryption:
@@ -17,18 +26,20 @@ class ToolEncryption:
         Initialize encryption with a secret key.
 
         Args:
-            secret_key: Optional secret key. If not provided, uses environment variable.
+            secret_key: Optional secret key. If not provided, uses
+                MDSA_ENCRYPTION_KEY, then the key generated for this installation
+                and stored in secrets.json in the MDSA data directory.
         """
-        # Get secret key from environment or use default (should be changed in production)
-        key = secret_key or os.getenv('MDSA_ENCRYPTION_KEY', 'mdsa-tool-encryption-secret-change-in-production')
+        key = secret_key or os.getenv('MDSA_ENCRYPTION_KEY')
+        if not key:
+            from mdsa.auth.secure_auth import get_secrets
+            key = get_secrets().encryption_key
+        if not key:
+            raise ValueError("No encryption key available. Set MDSA_ENCRYPTION_KEY.")
 
-        # Generate Fernet key from secret
-        # Hash the secret to get a consistent 32-byte key
-        hashed = hashlib.sha256(key.encode()).digest()
-        # Fernet requires base64-encoded 32-byte key
-        import base64
-        self.fernet_key = base64.urlsafe_b64encode(hashed)
-        self.cipher = Fernet(self.fernet_key)
+        self.fernet_key = _fernet_key(key)
+        # Encrypts with the first key; decrypts with either.
+        self.cipher = MultiFernet([Fernet(self.fernet_key), Fernet(_fernet_key(LEGACY_DEFAULT_KEY))])
 
     def encrypt(self, plaintext: str) -> str:
         """

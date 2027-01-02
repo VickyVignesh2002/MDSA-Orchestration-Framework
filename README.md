@@ -5,29 +5,28 @@
 [![PyPI](https://img.shields.io/pypi/v/mdsa-framework.svg)](https://pypi.org/project/mdsa-framework/)
 [![Python](https://img.shields.io/badge/python-3.9%2B-green.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-orange.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-358%20passing-brightgreen.svg)](#testing)
+[![Tests](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/actions/workflows/tests.yml/badge.svg)](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/actions/workflows/tests.yml)
 
 ---
 
 ## What MDSA Is
 
-MDSA routes natural language queries to domain-specialised models using a compact transformer-based classifier instead of a large generative model. The router runs on commodity CPU hardware and adds approximately 13 milliseconds of latency per request.
+MDSA routes natural language queries to domain-specialised models using a small pretrained encoder or keyword matching instead of a large generative model. Routing runs on a CPU.
 
 The framework is designed for enterprises whose query traffic falls into a fixed set of domains (clinical, legal, financial, technical support, etc.) and who require local deployment, predictable cost, or data residency.
 
 ---
 
-## What's New in v2.1.0
+## What's New in 2.1.1
 
-Version 2.1.0 is a research preview. The specialist agents are still in progress. New since v2.0.0:
+Version 2.1.1 is a research preview that fixes security and routing defects in 2.1.0. If you run the dashboard, upgrade.
 
-- **`mdsa.agents`** — declarative agent registry with YAML/JSON loading and schema validation
-- **`mdsa.audit`** — structured JSON Lines audit logger covering authentication, query, and configuration events
-- **`mdsa.mcp`** — Model Context Protocol connector registry for external tool and data integration
-- **`mdsa.validation.pipeline`** — pre- and post-execution validators (query safety, response quality, domain policy)
-- **`mdsa.core.platform_compat`** — Windows / Python 3.13 compatibility patches (WMI hang mitigation)
+- Dashboard data endpoints now require a login. Applications that report to the dashboard need `MDSA_SERVICE_KEY`.
+- Clear queries are answered in keyword mode instead of always being escalated.
+- TinyBERT routing works on Python 3.13 and later.
+- Unsupported performance and comparison figures have been withdrawn.
 
-Carried forward from v2.0.0: database-backed authentication (bcrypt + JWT), RBAC (owner / admin / analyst / viewer), per-role rate limiting, externalised configuration via environment variables.
+See the [release notes](RELEASE_NOTES.md) before upgrading and the [changelog](CHANGELOG.md) for the full list.
 
 ---
 
@@ -61,7 +60,7 @@ mdsa.register_domain(
     keywords=["bill", "charge", "payment", "invoice"],
 )
 result = mdsa.process_request("Calculate billing charges for office visit CPT 99213")
-print(result["domain"], result["confidence"])
+print(result["metadata"]["domain"], result["metadata"]["confidence"])
 ```
 
 Run the dashboard:
@@ -73,48 +72,19 @@ python -m mdsa.ui.dashboard.app
 
 ---
 
-## Verified Performance
+## Measured Routing Accuracy
 
-All numbers below are from benchmarks committed to this repository. Source files: `tests/performance/results/`.
-
-### Routing Latency (CPU only)
-
-| Configuration | Median | P95 | Mean |
+| Router | Medical (64) | E-commerce (160) | HR (160) |
 |---|---:|---:|---:|
-| TinyBERT active | 12.75 ms | 3,679 ms* | 196 ms |
-| Keyword fallback | 3.52 ms | 4.30 ms | 3.58 ms |
+| Keyword | 79.7% (68-88) | 73.8% (66-80) | 70.6% (63-77) |
+| TinyBERT + keyword override | 60.9% (49-72) | 45.0% (38-53) | 53.8% (46-61) |
+| MiniLM, descriptions + keywords * | 93.8% (85-98) | 81.2% (74-86) | 88.1% (82-92) |
 
-\* P95 includes one-time TinyBERT model download on the first query. Warm latency is 11–17 ms.
+Accuracy on three small sets of labelled queries, four domains each, with 95% confidence intervals. \* Experimental baseline, not part of the package yet.
 
-Hardware: Intel 12-core CPU, 15.63 GB RAM, no GPU, Windows 11.
-Sample size: 20 sequential queries.
-Source: `tests/performance/results/latency_results.json`.
+**Recommendation:** set `MDSA_DISABLE_TINYBERT=1` to use keyword routing in this release. TinyBERT is used without fine-tuning and scores lower, and the gap widens when the default `general` domain is registered. A sentence-encoder router is planned for 2.2.
 
-### Routing Accuracy — Medical Domains
-
-64 labelled queries across 4 medical subdomains.
-
-| Subdomain | Precision | Recall | F1 |
-|---|---:|---:|---:|
-| Medical Coding | 90.00% | 56.25% | 69.23 |
-| Claims Processing | 62.50% | 62.50% | 62.50 |
-| Appointment Scheduling | 70.59% | 75.00% | 72.73 |
-| Medical Billing | 38.10% | 50.00% | 43.24 |
-| **Overall** | — | — | **60.94%** |
-
-Source: `tests/performance/results/accuracy_results.json`.
-
-The lower accuracy reflects high inter-class semantic overlap. The phrase *preauthorisation for an MRI* legitimately falls under either Billing or Claims Processing; this ambiguity is intrinsic to the data, not a model failure.
-
-### Model Footprint
-
-- TinyBERT (`huawei-noah/TinyBERT_General_6L_768D`): 66.96 M parameters
-- Optional reasoning module (Phi-2): 2.7 B parameters
-- Memory at idle (router only): approximately 400 MB
-
-### Not Yet Measured
-
-End-to-end pipeline latency, retrieval precision, and head-to-head framework benchmarks have not been measured in the current release. Phase 3 (knowledge retrieval integration) and Phase 4 (response cache, full validators) are required before those numbers can be reported.
+Method, data, limits and timing: [benchmarks/README.md](benchmarks/README.md). End-to-end latency, retrieval quality, answer quality and comparisons with other frameworks have not been measured.
 
 ---
 
@@ -124,7 +94,7 @@ End-to-end pipeline latency, retrieval precision, and head-to-head framework ben
 User Query
     │
     ▼
-TinyBERT Router  ◀── Domain Embedding Cache
+Router (TinyBERT or keywords)
     │
     ▼
 Validation Pipeline  (query safety, schema)
@@ -132,7 +102,7 @@ Validation Pipeline  (query safety, schema)
     ▼
 Hybrid Orchestrator
     │
-    ├── Domain Specialist (Ollama / cloud)   [Phase 3 — integration ongoing]
+    ├── Domain Specialist (Ollama)   [integration ongoing]
     └── Reasoning Module (optional, Phi-2)
     │
     ▼
@@ -141,7 +111,7 @@ Response Validator → Audit Log → Dashboard
 
 ---
 
-## Features (v2.1.0)
+## Features
 
 | Feature | Module |
 |---|---|
@@ -151,7 +121,7 @@ Response Validator → Audit Log → Dashboard
 | Audit logging (JSONL) | `mdsa.audit.logger` |
 | Validation pipeline | `mdsa.validation.pipeline` |
 | Agent declarations (YAML/JSON) | `mdsa.agents.declarations` |
-| MCP connector registry | `mdsa.mcp.registry` |
+| MCP endpoint registry and health check (no tool calls yet) | `mdsa.mcp.registry` |
 | FastAPI monitoring dashboard | `mdsa.ui.dashboard.app` |
 | Async batch execution | `mdsa.async_.manager` |
 | Encrypted API key storage | `mdsa.tools.encryption` |
@@ -164,20 +134,19 @@ Response Validator → Audit Log → Dashboard
 pytest tests/ -v --no-cov
 ```
 
-Current state: 358 tests passing, 1 skipped (memory-bound integration test). Coverage report via `pytest --cov=mdsa --cov-report=html`.
+GitHub Actions runs the tests on Linux and Windows. They use keyword routing and mocked models, so they need no model download.
 
-Performance benchmarks:
+Routing benchmark:
 
 ```bash
-python tests/performance/benchmark_latency.py
-python tests/performance/benchmark_accuracy.py
+python benchmarks/run.py
 ```
 
 ---
 
 ## Roadmap
 
-**v2.2 (next)** — Phase 3 integration: domain specialist model wiring with Ollama, dual knowledge retrieval activation, end-to-end pipeline benchmarks against published results.
+**v2.2 (next)** — Phase 3 integration: domain specialist model wiring with Ollama, dual knowledge retrieval activation, a sentence-encoder router with calibrated confidence, evaluation on public intent datasets, and end-to-end benchmarks.
 
 **v2.3** — Phase 4: response cache with MD5 keys and FIFO eviction, expanded validator catalogue, comparative benchmarks against LangChain, AutoGen, and CrewAI on identical hardware.
 
@@ -198,7 +167,7 @@ mdsa/
 ├── communication/       # Inter-component messaging
 ├── config/              # Platform detector, port config
 ├── domains/             # Domain registry, executor, validators
-├── integrations/        # Ollama and cloud adapters
+├── integrations/        # Ollama adapter
 ├── mcp/                 # Model Context Protocol registry (v2.1)
 ├── memory/              # Dual RAG (Phase 3)
 ├── models/              # Model registry, loader, manager
@@ -219,7 +188,7 @@ mdsa/
   author    = {Mani, Vignesh},
   title     = {{MDSA}: A Multi-Domain Specialised Agentic Orchestration Framework},
   year      = {2026},
-  version   = {2.1.0},
+  version   = {2.1.1},
   publisher = {GitHub},
   url       = {https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework}
 }

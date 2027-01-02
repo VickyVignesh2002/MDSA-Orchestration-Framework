@@ -168,6 +168,7 @@
 
         .search-input {
             width: 100%;
+            box-sizing: border-box;
             padding: 12px;
             border: 2px solid var(--border);
             border-radius: 8px;
@@ -304,7 +305,7 @@
         <h1>RAG Management</h1>
         <p>Upload, view, and manage RAG knowledge base documents</p>
         <div class="user-info">
-            Logged in as: <strong id="username">{{ user.name }}</strong>
+            Logged in as: <strong id="username">{{ user.username }}</strong>
             <button class="logout-btn" onclick="logout()">Logout</button>
         </div>
     </div>
@@ -412,6 +413,10 @@
         </div>
     </div>
 
+    <script>
+        // Escape untrusted text (uploaded documents, app and tool names) for HTML.
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    </script>
     <script>
         let allDocuments = [];
         let currentFilter = 'all';
@@ -563,20 +568,20 @@
             grid.innerHTML = documents.map(doc => `
                 <div class="document-card">
                     <div class="document-header">
-                        <h3 class="document-title">${doc.doc_id || 'Untitled'}</h3>
-                        <span class="document-type ${doc.type}">${doc.type}</span>
+                        <h3 class="document-title">${esc(doc.doc_id || 'Untitled')}</h3>
+                        <span class="document-type ${esc(doc.type)}">${esc(doc.type)}</span>
                     </div>
                     <div class="document-meta">
-                        ${doc.domain ? `<strong>Domain:</strong> ${doc.domain}<br>` : ''}
-                        ${doc.metadata && doc.metadata.source ? `<strong>Source:</strong> ${doc.metadata.source}<br>` : ''}
-                        ${doc.metadata && doc.metadata.type ? `<strong>Type:</strong> ${doc.metadata.type}` : ''}
+                        ${doc.domain ? `<strong>Domain:</strong> ${esc(doc.domain)}<br>` : ''}
+                        ${doc.metadata && doc.metadata.source ? `<strong>Source:</strong> ${esc(doc.metadata.source)}<br>` : ''}
+                        ${doc.metadata && doc.metadata.type ? `<strong>Type:</strong> ${esc(doc.metadata.type)}` : ''}
                     </div>
                     <div class="document-content">
-                        ${doc.content.substring(0, 150)}${doc.content.length > 150 ? '...' : ''}
+                        ${esc(doc.content.substring(0, 150))}${doc.content.length > 150 ? '...' : ''}
                     </div>
                     <div class="document-actions">
-                        <button class="btn-view" onclick="viewDocument('${doc.doc_id}')">View</button>
-                        <button class="btn-delete" onclick="deleteDocument('${doc.doc_id}', '${doc.type}', '${doc.domain || ''}')">Delete</button>
+                        <button class="btn-view" data-id="${esc(doc.doc_id)}" onclick="viewDocument(this.dataset.id)">View</button>
+                        <button class="btn-delete" data-id="${esc(doc.doc_id)}" data-type="${esc(doc.type)}" data-domain="${esc(doc.domain)}" onclick="deleteDocument(this.dataset.id, this.dataset.type, this.dataset.domain)">Delete</button>
                     </div>
                 </div>
             `).join('');

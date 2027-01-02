@@ -1,0 +1,1030 @@
+{
+ "mdsa_version": "2.1.1",
+ "date": "2027-01-02",
+ "python": "3.13.3",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+ "confidence_threshold": 0.85,
+ "results": [
+  {
+   "dataset": "medical",
+   "router": "keyword",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling"
+   ],
+   "queries": 64,
+   "correct": 51,
+   "accuracy": 79.69,
+   "accuracy_ci95": [
+    68.3,
+    87.7
+   ],
+   "latency_ms_median": 0.0039,
+   "latency_ms_p95": 0.0054,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 100.0,
+     "recall": 87.5,
+     "f1": 93.3
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 56.2,
+     "f1": 72.0
+    },
+    "medical_billing": {
+     "precision": 85.7,
+     "recall": 75.0,
+     "f1": 80.0
+    },
+    "medical_coding": {
+     "precision": 59.3,
+     "recall": 100.0,
+     "f1": 74.4
+    }
+   },
+   "answered": 48,
+   "answered_correct": 47
+  },
+  {
+   "dataset": "medical",
+   "router": "tinybert",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling"
+   ],
+   "queries": 64,
+   "correct": 39,
+   "accuracy": 60.94,
+   "accuracy_ci95": [
+    48.7,
+    71.9
+   ],
+   "latency_ms_median": 12.73,
+   "latency_ms_p95": 19.8346,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 70.6,
+     "recall": 75.0,
+     "f1": 72.7
+    },
+    "claims_processing": {
+     "precision": 62.5,
+     "recall": 62.5,
+     "f1": 62.5
+    },
+    "medical_billing": {
+     "precision": 38.1,
+     "recall": 50.0,
+     "f1": 43.2
+    },
+    "medical_coding": {
+     "precision": 90.0,
+     "recall": 56.2,
+     "f1": 69.2
+    }
+   },
+   "answered": 52,
+   "answered_correct": 33
+  },
+  {
+   "dataset": "medical",
+   "router": "minilm",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling"
+   ],
+   "queries": 64,
+   "correct": 56,
+   "accuracy": 87.5,
+   "accuracy_ci95": [
+    77.2,
+    93.5
+   ],
+   "latency_ms_median": 6.3774,
+   "latency_ms_p95": 9.2492,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 94.1,
+     "recall": 100.0,
+     "f1": 97.0
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 56.2,
+     "f1": 72.0
+    },
+    "medical_billing": {
+     "precision": 76.2,
+     "recall": 100.0,
+     "f1": 86.5
+    },
+    "medical_coding": {
+     "precision": 88.2,
+     "recall": 93.8,
+     "f1": 90.9
+    }
+   }
+  },
+  {
+   "dataset": "medical",
+   "router": "minilm+keywords",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling"
+   ],
+   "queries": 64,
+   "correct": 60,
+   "accuracy": 93.75,
+   "accuracy_ci95": [
+    85.0,
+    97.5
+   ],
+   "latency_ms_median": 6.2275,
+   "latency_ms_p95": 8.4064,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 100.0,
+     "recall": 100.0,
+     "f1": 100.0
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 81.2,
+     "f1": 89.7
+    },
+    "medical_billing": {
+     "precision": 84.2,
+     "recall": 100.0,
+     "f1": 91.4
+    },
+    "medical_coding": {
+     "precision": 93.8,
+     "recall": 93.8,
+     "f1": 93.8
+    }
+   }
+  },
+  {
+   "dataset": "medical",
+   "router": "keyword",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling",
+    "general"
+   ],
+   "queries": 64,
+   "correct": 51,
+   "accuracy": 79.69,
+   "accuracy_ci95": [
+    68.3,
+    87.7
+   ],
+   "latency_ms_median": 0.0113,
+   "latency_ms_p95": 0.0124,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 100.0,
+     "recall": 87.5,
+     "f1": 93.3
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 56.2,
+     "f1": 72.0
+    },
+    "medical_billing": {
+     "precision": 85.7,
+     "recall": 75.0,
+     "f1": 80.0
+    },
+    "medical_coding": {
+     "precision": 88.9,
+     "recall": 100.0,
+     "f1": 94.1
+    }
+   },
+   "answered": 48,
+   "answered_correct": 47
+  },
+  {
+   "dataset": "medical",
+   "router": "tinybert",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling",
+    "general"
+   ],
+   "queries": 64,
+   "correct": 31,
+   "accuracy": 48.44,
+   "accuracy_ci95": [
+    36.6,
+    60.4
+   ],
+   "latency_ms_median": 14.1408,
+   "latency_ms_p95": 27.5618,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 78.6,
+     "recall": 68.8,
+     "f1": 73.3
+    },
+    "claims_processing": {
+     "precision": 54.5,
+     "recall": 37.5,
+     "f1": 44.4
+    },
+    "medical_billing": {
+     "precision": 33.3,
+     "recall": 31.2,
+     "f1": 32.3
+    },
+    "medical_coding": {
+     "precision": 100.0,
+     "recall": 56.2,
+     "f1": 72.0
+    }
+   },
+   "answered": 62,
+   "answered_correct": 31
+  },
+  {
+   "dataset": "medical",
+   "router": "minilm",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling",
+    "general"
+   ],
+   "queries": 64,
+   "correct": 56,
+   "accuracy": 87.5,
+   "accuracy_ci95": [
+    77.2,
+    93.5
+   ],
+   "latency_ms_median": 6.8043,
+   "latency_ms_p95": 9.4092,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 94.1,
+     "recall": 100.0,
+     "f1": 97.0
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 56.2,
+     "f1": 72.0
+    },
+    "medical_billing": {
+     "precision": 80.0,
+     "recall": 100.0,
+     "f1": 88.9
+    },
+    "medical_coding": {
+     "precision": 93.8,
+     "recall": 93.8,
+     "f1": 93.8
+    }
+   }
+  },
+  {
+   "dataset": "medical",
+   "router": "minilm+keywords",
+   "domains": [
+    "medical_coding",
+    "medical_billing",
+    "claims_processing",
+    "appointment_scheduling",
+    "general"
+   ],
+   "queries": 64,
+   "correct": 58,
+   "accuracy": 90.62,
+   "accuracy_ci95": [
+    81.0,
+    95.6
+   ],
+   "latency_ms_median": 6.5048,
+   "latency_ms_p95": 8.1061,
+   "per_domain": {
+    "appointment_scheduling": {
+     "precision": 100.0,
+     "recall": 100.0,
+     "f1": 100.0
+    },
+    "claims_processing": {
+     "precision": 100.0,
+     "recall": 68.8,
+     "f1": 81.5
+    },
+    "medical_billing": {
+     "precision": 84.2,
+     "recall": 100.0,
+     "f1": 91.4
+    },
+    "medical_coding": {
+     "precision": 93.8,
+     "recall": 93.8,
+     "f1": 93.8
+    }
+   }
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "keyword",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service"
+   ],
+   "queries": 160,
+   "correct": 118,
+   "accuracy": 73.75,
+   "accuracy_ci95": [
+    66.4,
+    80.0
+   ],
+   "latency_ms_median": 0.0081,
+   "latency_ms_p95": 0.0089,
+   "per_domain": {
+    "customer_service": {
+     "precision": 90.9,
+     "recall": 50.0,
+     "f1": 64.5
+    },
+    "order_management": {
+     "precision": 85.4,
+     "recall": 87.5,
+     "f1": 86.4
+    },
+    "product_catalog": {
+     "precision": 54.3,
+     "recall": 95.0,
+     "f1": 69.1
+    },
+    "shopping_cart": {
+     "precision": 92.6,
+     "recall": 62.5,
+     "f1": 74.6
+    }
+   },
+   "answered": 111,
+   "answered_correct": 96
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "tinybert",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service"
+   ],
+   "queries": 160,
+   "correct": 72,
+   "accuracy": 45.0,
+   "accuracy_ci95": [
+    37.5,
+    52.7
+   ],
+   "latency_ms_median": 16.3848,
+   "latency_ms_p95": 33.3872,
+   "per_domain": {
+    "customer_service": {
+     "precision": 45.5,
+     "recall": 25.0,
+     "f1": 32.3
+    },
+    "order_management": {
+     "precision": 49.2,
+     "recall": 72.5,
+     "f1": 58.6
+    },
+    "product_catalog": {
+     "precision": 29.6,
+     "recall": 40.0,
+     "f1": 34.0
+    },
+    "shopping_cart": {
+     "precision": 68.0,
+     "recall": 42.5,
+     "f1": 52.3
+    }
+   },
+   "answered": 70,
+   "answered_correct": 32
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "minilm",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service"
+   ],
+   "queries": 160,
+   "correct": 124,
+   "accuracy": 77.5,
+   "accuracy_ci95": [
+    70.4,
+    83.3
+   ],
+   "latency_ms_median": 10.5537,
+   "latency_ms_p95": 14.9184,
+   "per_domain": {
+    "customer_service": {
+     "precision": 89.7,
+     "recall": 65.0,
+     "f1": 75.4
+    },
+    "order_management": {
+     "precision": 69.2,
+     "recall": 90.0,
+     "f1": 78.3
+    },
+    "product_catalog": {
+     "precision": 81.1,
+     "recall": 75.0,
+     "f1": 77.9
+    },
+    "shopping_cart": {
+     "precision": 76.2,
+     "recall": 80.0,
+     "f1": 78.0
+    }
+   }
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "minilm+keywords",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service"
+   ],
+   "queries": 160,
+   "correct": 130,
+   "accuracy": 81.25,
+   "accuracy_ci95": [
+    74.5,
+    86.5
+   ],
+   "latency_ms_median": 8.8161,
+   "latency_ms_p95": 11.7017,
+   "per_domain": {
+    "customer_service": {
+     "precision": 87.5,
+     "recall": 70.0,
+     "f1": 77.8
+    },
+    "order_management": {
+     "precision": 69.6,
+     "recall": 97.5,
+     "f1": 81.2
+    },
+    "product_catalog": {
+     "precision": 89.2,
+     "recall": 82.5,
+     "f1": 85.7
+    },
+    "shopping_cart": {
+     "precision": 85.7,
+     "recall": 75.0,
+     "f1": 80.0
+    }
+   }
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "keyword",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 102,
+   "accuracy": 63.75,
+   "accuracy_ci95": [
+    56.1,
+    70.8
+   ],
+   "latency_ms_median": 0.0098,
+   "latency_ms_p95": 0.0135,
+   "per_domain": {
+    "customer_service": {
+     "precision": 90.9,
+     "recall": 50.0,
+     "f1": 64.5
+    },
+    "order_management": {
+     "precision": 85.4,
+     "recall": 87.5,
+     "f1": 86.4
+    },
+    "product_catalog": {
+     "precision": 57.9,
+     "recall": 55.0,
+     "f1": 56.4
+    },
+    "shopping_cart": {
+     "precision": 92.6,
+     "recall": 62.5,
+     "f1": 74.6
+    }
+   },
+   "answered": 113,
+   "answered_correct": 96
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "tinybert",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 41,
+   "accuracy": 25.62,
+   "accuracy_ci95": [
+    19.5,
+    32.9
+   ],
+   "latency_ms_median": 13.9152,
+   "latency_ms_p95": 16.6705,
+   "per_domain": {
+    "customer_service": {
+     "precision": 55.6,
+     "recall": 25.0,
+     "f1": 34.5
+    },
+    "order_management": {
+     "precision": 68.8,
+     "recall": 27.5,
+     "f1": 39.3
+    },
+    "product_catalog": {
+     "precision": 35.7,
+     "recall": 25.0,
+     "f1": 29.4
+    },
+    "shopping_cart": {
+     "precision": 83.3,
+     "recall": 25.0,
+     "f1": 38.5
+    }
+   },
+   "answered": 121,
+   "answered_correct": 34
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "minilm",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 124,
+   "accuracy": 77.5,
+   "accuracy_ci95": [
+    70.4,
+    83.3
+   ],
+   "latency_ms_median": 10.5297,
+   "latency_ms_p95": 14.1832,
+   "per_domain": {
+    "customer_service": {
+     "precision": 89.7,
+     "recall": 65.0,
+     "f1": 75.4
+    },
+    "order_management": {
+     "precision": 69.2,
+     "recall": 90.0,
+     "f1": 78.3
+    },
+    "product_catalog": {
+     "precision": 81.1,
+     "recall": 75.0,
+     "f1": 77.9
+    },
+    "shopping_cart": {
+     "precision": 76.2,
+     "recall": 80.0,
+     "f1": 78.0
+    }
+   }
+  },
+  {
+   "dataset": "ecommerce",
+   "router": "minilm+keywords",
+   "domains": [
+    "product_catalog",
+    "shopping_cart",
+    "order_management",
+    "customer_service",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 123,
+   "accuracy": 76.88,
+   "accuracy_ci95": [
+    69.8,
+    82.7
+   ],
+   "latency_ms_median": 10.5215,
+   "latency_ms_p95": 13.2183,
+   "per_domain": {
+    "customer_service": {
+     "precision": 85.7,
+     "recall": 60.0,
+     "f1": 70.6
+    },
+    "order_management": {
+     "precision": 68.5,
+     "recall": 92.5,
+     "f1": 78.7
+    },
+    "product_catalog": {
+     "precision": 88.9,
+     "recall": 80.0,
+     "f1": 84.2
+    },
+    "shopping_cart": {
+     "precision": 88.2,
+     "recall": 75.0,
+     "f1": 81.1
+    }
+   }
+  },
+  {
+   "dataset": "hr",
+   "router": "keyword",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll"
+   ],
+   "queries": 160,
+   "correct": 113,
+   "accuracy": 70.62,
+   "accuracy_ci95": [
+    63.2,
+    77.1
+   ],
+   "latency_ms_median": 0.0085,
+   "latency_ms_p95": 0.0108,
+   "per_domain": {
+    "benefits": {
+     "precision": 100.0,
+     "recall": 67.5,
+     "f1": 80.6
+    },
+    "onboarding": {
+     "precision": 94.1,
+     "recall": 40.0,
+     "f1": 56.1
+    },
+    "payroll": {
+     "precision": 96.8,
+     "recall": 75.0,
+     "f1": 84.5
+    },
+    "recruitment": {
+     "precision": 47.1,
+     "recall": 100.0,
+     "f1": 64.0
+    }
+   },
+   "answered": 106,
+   "answered_correct": 104
+  },
+  {
+   "dataset": "hr",
+   "router": "tinybert",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll"
+   ],
+   "queries": 160,
+   "correct": 86,
+   "accuracy": 53.75,
+   "accuracy_ci95": [
+    46.0,
+    61.3
+   ],
+   "latency_ms_median": 14.7805,
+   "latency_ms_p95": 18.5656,
+   "per_domain": {
+    "benefits": {
+     "precision": 54.5,
+     "recall": 60.0,
+     "f1": 57.1
+    },
+    "onboarding": {
+     "precision": 38.8,
+     "recall": 65.0,
+     "f1": 48.6
+    },
+    "payroll": {
+     "precision": 80.0,
+     "recall": 40.0,
+     "f1": 53.3
+    },
+    "recruitment": {
+     "precision": 69.0,
+     "recall": 50.0,
+     "f1": 58.0
+    }
+   },
+   "answered": 87,
+   "answered_correct": 57
+  },
+  {
+   "dataset": "hr",
+   "router": "minilm",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll"
+   ],
+   "queries": 160,
+   "correct": 134,
+   "accuracy": 83.75,
+   "accuracy_ci95": [
+    77.3,
+    88.7
+   ],
+   "latency_ms_median": 8.6468,
+   "latency_ms_p95": 12.9872,
+   "per_domain": {
+    "benefits": {
+     "precision": 87.5,
+     "recall": 87.5,
+     "f1": 87.5
+    },
+    "onboarding": {
+     "precision": 86.7,
+     "recall": 65.0,
+     "f1": 74.3
+    },
+    "payroll": {
+     "precision": 78.3,
+     "recall": 90.0,
+     "f1": 83.7
+    },
+    "recruitment": {
+     "precision": 84.1,
+     "recall": 92.5,
+     "f1": 88.1
+    }
+   }
+  },
+  {
+   "dataset": "hr",
+   "router": "minilm+keywords",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll"
+   ],
+   "queries": 160,
+   "correct": 141,
+   "accuracy": 88.12,
+   "accuracy_ci95": [
+    82.2,
+    92.3
+   ],
+   "latency_ms_median": 10.865,
+   "latency_ms_p95": 13.9027,
+   "per_domain": {
+    "benefits": {
+     "precision": 85.4,
+     "recall": 87.5,
+     "f1": 86.4
+    },
+    "onboarding": {
+     "precision": 81.0,
+     "recall": 85.0,
+     "f1": 82.9
+    },
+    "payroll": {
+     "precision": 94.6,
+     "recall": 87.5,
+     "f1": 90.9
+    },
+    "recruitment": {
+     "precision": 92.5,
+     "recall": 92.5,
+     "f1": 92.5
+    }
+   }
+  },
+  {
+   "dataset": "hr",
+   "router": "keyword",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 109,
+   "accuracy": 68.12,
+   "accuracy_ci95": [
+    60.6,
+    74.8
+   ],
+   "latency_ms_median": 0.0108,
+   "latency_ms_p95": 0.0136,
+   "per_domain": {
+    "benefits": {
+     "precision": 100.0,
+     "recall": 67.5,
+     "f1": 80.6
+    },
+    "onboarding": {
+     "precision": 94.1,
+     "recall": 40.0,
+     "f1": 56.1
+    },
+    "payroll": {
+     "precision": 96.8,
+     "recall": 75.0,
+     "f1": 84.5
+    },
+    "recruitment": {
+     "precision": 92.3,
+     "recall": 90.0,
+     "f1": 91.1
+    }
+   },
+   "answered": 108,
+   "answered_correct": 104
+  },
+  {
+   "dataset": "hr",
+   "router": "tinybert",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 39,
+   "accuracy": 24.38,
+   "accuracy_ci95": [
+    18.4,
+    31.6
+   ],
+   "latency_ms_median": 17.1161,
+   "latency_ms_p95": 20.7017,
+   "per_domain": {
+    "benefits": {
+     "precision": 70.0,
+     "recall": 17.5,
+     "f1": 28.0
+    },
+    "onboarding": {
+     "precision": 56.2,
+     "recall": 22.5,
+     "f1": 32.1
+    },
+    "payroll": {
+     "precision": 93.3,
+     "recall": 35.0,
+     "f1": 50.9
+    },
+    "recruitment": {
+     "precision": 90.0,
+     "recall": 22.5,
+     "f1": 36.0
+    }
+   },
+   "answered": 142,
+   "answered_correct": 37
+  },
+  {
+   "dataset": "hr",
+   "router": "minilm",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 133,
+   "accuracy": 83.12,
+   "accuracy_ci95": [
+    76.6,
+    88.1
+   ],
+   "latency_ms_median": 11.1897,
+   "latency_ms_p95": 14.5839,
+   "per_domain": {
+    "benefits": {
+     "precision": 87.5,
+     "recall": 87.5,
+     "f1": 87.5
+    },
+    "onboarding": {
+     "precision": 86.2,
+     "recall": 62.5,
+     "f1": 72.5
+    },
+    "payroll": {
+     "precision": 81.8,
+     "recall": 90.0,
+     "f1": 85.7
+    },
+    "recruitment": {
+     "precision": 86.0,
+     "recall": 92.5,
+     "f1": 89.2
+    }
+   }
+  },
+  {
+   "dataset": "hr",
+   "router": "minilm+keywords",
+   "domains": [
+    "recruitment",
+    "onboarding",
+    "benefits",
+    "payroll",
+    "general"
+   ],
+   "queries": 160,
+   "correct": 134,
+   "accuracy": 83.75,
+   "accuracy_ci95": [
+    77.3,
+    88.7
+   ],
+   "latency_ms_median": 11.413,
+   "latency_ms_p95": 15.7306,
+   "per_domain": {
+    "benefits": {
+     "precision": 84.6,
+     "recall": 82.5,
+     "f1": 83.5
+    },
+    "onboarding": {
+     "precision": 82.1,
+     "recall": 80.0,
+     "f1": 81.0
+    },
+    "payroll": {
+     "precision": 94.3,
+     "recall": 82.5,
+     "f1": 88.0
+    },
+    "recruitment": {
+     "precision": 94.7,
+     "recall": 90.0,
+     "f1": 92.3
+    }
+   }
+  }
+ ]
+}

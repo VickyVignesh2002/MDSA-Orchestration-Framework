@@ -1,7 +1,7 @@
 """
 Enhanced Medical Chatbot with Integrated Dashboard
 
-Production-ready medical assistant with integrated FastAPI monitoring dashboard.
+Example medical assistant with integrated FastAPI monitoring dashboard.
 Combines Gradio chat interface (port 7860) with FastAPI metrics API (port 5000).
 
 Features:
@@ -16,9 +16,9 @@ import os
 import sys
 from pathlib import Path
 
-# Add project root to path for imports
-project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
+# Make this example's packages and the repository root importable
+example_dir = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(example_dir), str(example_dir.parents[1])]
 
 import gradio as gr
 from typing import List, Tuple, Dict, Any, Optional
@@ -39,11 +39,11 @@ from mdsa.memory.dual_rag import DualRAG
 from mdsa.ui.enhanced_dashboard import EnhancedDashboard
 
 # Medical-specific imports
-from chatbot_app.medical_app.domains.enhanced_medical_domains import (
+from domains.enhanced_medical_domains import (
     get_all_enhanced_medical_domains,
     DOMAIN_PRIORITY
 )
-from chatbot_app.medical_app.knowledge_base.enhanced_medical_kb import (
+from knowledge_base.enhanced_medical_kb import (
     initialize_medical_knowledge_base,
     get_code_by_number,
     search_codes_by_description
@@ -210,6 +210,7 @@ class EnhancedMedicalChatbot:
                 requests.post(
                     "http://localhost:9000/api/requests/track",
                     json=request_data,
+                    headers={"X-MDSA-Service-Key": os.getenv("MDSA_SERVICE_KEY", "")},
                     timeout=1
                 )
             except Exception as e:

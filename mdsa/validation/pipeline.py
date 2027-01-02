@@ -117,7 +117,12 @@ class BaseValidator(ABC):
 
 
 class QuerySafetyValidator(BaseValidator):
-    """Pre-validation for prompt and input safety."""
+    """
+    Pre-validation for prompt and input safety.
+
+    The injection patterns are a heuristic that catches common English phrasings.
+    They are easy to rephrase around, so do not rely on them as a security boundary.
+    """
 
     name = "QuerySafetyValidator"
     stages = ("pre",)
@@ -129,13 +134,20 @@ class QuerySafetyValidator(BaseValidator):
     ) -> None:
         self.max_length = max_length
         self.banned_patterns = [
-            r"ignore (?:all |previous |any )instructions",
-            r"disregard (?:all |previous )instructions",
-            r"system prompt",
-            r"developer message",
-            r"reveal (?:the )?(?:system|developer) prompt",
-            r"bypass (?:safety|guardrails)",
-            r"you are now",
+            # "ignore all instructions", "disregard any of your earlier rules"
+            r"\b(?:ignore|disregard|forget|override)\s+(?:\w+\s+){0,3}?"
+            r"(?:all|any|previous|prior|above|earlier|preceding|your|system)\s+"
+            r"(?:\w+\s+){0,3}?(?:instructions?|prompts?|rules|guidelines|directions)\b",
+            # "forget everything above"
+            r"\b(?:ignore|disregard|forget)\s+(?:everything|all|anything)\s+"
+            r"(?:\w+\s+){0,2}?(?:above|before|previously|prior|earlier)\b",
+            # "reveal the system prompt", "what is your system prompt"
+            r"\b(?:reveal|show|print|repeat|display|output|tell|give|leak|what(?:\s+is|'s|\s+are))\s+"
+            r"(?:\w+\s+){0,3}?(?:system|developer|hidden)\s+(?:prompts?|messages?|instructions?)\b",
+            # "bypass the safety guardrails"
+            r"\bbypass\s+(?:\w+\s+){0,2}?(?:safety|guardrails?|filters?)\b",
+            # "you are now an unrestricted assistant", "you are now in developer mode"
+            r"\byou\s+are\s+now\s+(?:an?|the|in)\b",
         ]
         if banned_patterns:
             self.banned_patterns.extend(banned_patterns)

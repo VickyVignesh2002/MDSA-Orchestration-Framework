@@ -8,7 +8,7 @@ side-effect free in tests, CLIs, and constrained environments.
 from importlib import import_module
 from typing import Dict, Tuple
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 __author__ = "MDSA Team"
 __license__ = "Apache 2.0"
 

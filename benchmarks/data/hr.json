@@ -1,0 +1,710 @@
+{
+ "domains": [
+  {
+   "name": "recruitment",
+   "description": "Job postings, candidate applications, interviews, and hiring decisions",
+   "keywords": [
+    "job",
+    "hire",
+    "candidate",
+    "interview",
+    "recruit",
+    "applicant",
+    "position",
+    "resume",
+    "application",
+    "offer"
+   ]
+  },
+  {
+   "name": "onboarding",
+   "description": "New employee onboarding, orientation, training, and documentation",
+   "keywords": [
+    "onboard",
+    "new hire",
+    "orientation",
+    "training",
+    "welcome",
+    "first day",
+    "paperwork",
+    "setup",
+    "introduction",
+    "probation"
+   ]
+  },
+  {
+   "name": "benefits",
+   "description": "Employee benefits, health insurance, retirement, PTO, and perks",
+   "keywords": [
+    "benefits",
+    "insurance",
+    "401k",
+    "retirement",
+    "pto",
+    "vacation",
+    "medical",
+    "dental",
+    "health",
+    "leave"
+   ]
+  },
+  {
+   "name": "payroll",
+   "description": "Salary, compensation, tax withholding, and payroll processing",
+   "keywords": [
+    "payroll",
+    "salary",
+    "pay",
+    "wage",
+    "tax",
+    "withhold",
+    "deduction",
+    "bonus",
+    "compensation",
+    "paycheck"
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "query": "Post a new job opening for software engineer",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Create job description for marketing manager",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Update job listing for sales representative",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Remove expired job posting",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Publish internship opportunity",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Job posting template",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Required qualifications for position",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Salary range for job posting",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Job location and remote work options",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Application deadline for position",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Review job applications",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Screen candidate resumes",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Schedule interview with candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Send rejection email to applicant",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Candidate background check",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Reference check for candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Interview feedback form",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Candidate assessment scores",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Job offer letter for candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Negotiate salary with candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Set up interview panel",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Interview questions for position",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Video interview scheduling",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Technical assessment for candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Behavioral interview guide",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Interview evaluation criteria",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Second round interview",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Final interview with CEO",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Interview no-show policy",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Candidate interview feedback",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Extend job offer to candidate",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Hiring approval workflow",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Reject candidate application",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Counter offer negotiation",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Hiring budget for department",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Headcount approval",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Job offer acceptance",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Candidate withdrawal from process",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Hiring timeline for position",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Recruitment metrics report",
+   "domain": "recruitment"
+  },
+  {
+   "query": "Send welcome email to new hire",
+   "domain": "onboarding"
+  },
+  {
+   "query": "New employee paperwork checklist",
+   "domain": "onboarding"
+  },
+  {
+   "query": "I-9 employment verification form",
+   "domain": "onboarding"
+  },
+  {
+   "query": "W-4 tax withholding form",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Direct deposit setup form",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Employee handbook acknowledgment",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Non-disclosure agreement signing",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Background check consent form",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Emergency contact information",
+   "domain": "onboarding"
+  },
+  {
+   "query": "New hire orientation schedule",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Schedule orientation session",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Company overview presentation",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Department introduction meeting",
+   "domain": "onboarding"
+  },
+  {
+   "query": "IT setup for new employee",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Email account creation",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Access badge and keys",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Workspace assignment",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Equipment checkout",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Software access requests",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Training program enrollment",
+   "domain": "onboarding"
+  },
+  {
+   "query": "First day agenda for new hire",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Meet the team introduction",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Manager one-on-one meeting",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Company culture overview",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Office tour and facilities",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Parking and transportation info",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Lunch with team members",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Company policies review",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Safety training session",
+   "domain": "onboarding"
+  },
+  {
+   "query": "First week check-in",
+   "domain": "onboarding"
+  },
+  {
+   "query": "30-day onboarding review",
+   "domain": "onboarding"
+  },
+  {
+   "query": "90-day probation evaluation",
+   "domain": "onboarding"
+  },
+  {
+   "query": "New hire feedback survey",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Onboarding completion checklist",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Assign mentor to new employee",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Training completion certificates",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Performance expectations discussion",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Career development planning",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Onboarding process improvement",
+   "domain": "onboarding"
+  },
+  {
+   "query": "New hire success metrics",
+   "domain": "onboarding"
+  },
+  {
+   "query": "Enroll in health insurance plan",
+   "domain": "benefits"
+  },
+  {
+   "query": "Compare medical insurance options",
+   "domain": "benefits"
+  },
+  {
+   "query": "Add dependent to health plan",
+   "domain": "benefits"
+  },
+  {
+   "query": "Health insurance premium cost",
+   "domain": "benefits"
+  },
+  {
+   "query": "Medical plan coverage details",
+   "domain": "benefits"
+  },
+  {
+   "query": "Dental insurance enrollment",
+   "domain": "benefits"
+  },
+  {
+   "query": "Vision insurance options",
+   "domain": "benefits"
+  },
+  {
+   "query": "Health savings account setup",
+   "domain": "benefits"
+  },
+  {
+   "query": "Flexible spending account",
+   "domain": "benefits"
+  },
+  {
+   "query": "Insurance beneficiary designation",
+   "domain": "benefits"
+  },
+  {
+   "query": "401k enrollment and contribution",
+   "domain": "benefits"
+  },
+  {
+   "query": "Retirement plan options",
+   "domain": "benefits"
+  },
+  {
+   "query": "Company 401k matching policy",
+   "domain": "benefits"
+  },
+  {
+   "query": "Change 401k contribution percentage",
+   "domain": "benefits"
+  },
+  {
+   "query": "Rollover previous 401k",
+   "domain": "benefits"
+  },
+  {
+   "query": "Retirement planning resources",
+   "domain": "benefits"
+  },
+  {
+   "query": "Investment fund selection",
+   "domain": "benefits"
+  },
+  {
+   "query": "Vesting schedule for 401k",
+   "domain": "benefits"
+  },
+  {
+   "query": "Retirement account balance",
+   "domain": "benefits"
+  },
+  {
+   "query": "Financial planning assistance",
+   "domain": "benefits"
+  },
+  {
+   "query": "PTO accrual rate",
+   "domain": "benefits"
+  },
+  {
+   "query": "Vacation days remaining",
+   "domain": "benefits"
+  },
+  {
+   "query": "Sick leave policy",
+   "domain": "benefits"
+  },
+  {
+   "query": "Parental leave eligibility",
+   "domain": "benefits"
+  },
+  {
+   "query": "FMLA leave request",
+   "domain": "benefits"
+  },
+  {
+   "query": "Bereavement leave policy",
+   "domain": "benefits"
+  },
+  {
+   "query": "Jury duty leave",
+   "domain": "benefits"
+  },
+  {
+   "query": "Military leave benefits",
+   "domain": "benefits"
+  },
+  {
+   "query": "Sabbatical program",
+   "domain": "benefits"
+  },
+  {
+   "query": "Holiday schedule",
+   "domain": "benefits"
+  },
+  {
+   "query": "Employee discount program",
+   "domain": "benefits"
+  },
+  {
+   "query": "Gym membership reimbursement",
+   "domain": "benefits"
+  },
+  {
+   "query": "Tuition assistance program",
+   "domain": "benefits"
+  },
+  {
+   "query": "Professional development budget",
+   "domain": "benefits"
+  },
+  {
+   "query": "Commuter benefits",
+   "domain": "benefits"
+  },
+  {
+   "query": "Employee assistance program",
+   "domain": "benefits"
+  },
+  {
+   "query": "Life insurance coverage",
+   "domain": "benefits"
+  },
+  {
+   "query": "Disability insurance options",
+   "domain": "benefits"
+  },
+  {
+   "query": "Wellness program enrollment",
+   "domain": "benefits"
+  },
+  {
+   "query": "Employee recognition awards",
+   "domain": "benefits"
+  },
+  {
+   "query": "View my pay stub",
+   "domain": "payroll"
+  },
+  {
+   "query": "Salary payment schedule",
+   "domain": "payroll"
+  },
+  {
+   "query": "Direct deposit information",
+   "domain": "payroll"
+  },
+  {
+   "query": "Update bank account for payroll",
+   "domain": "payroll"
+  },
+  {
+   "query": "Annual salary review",
+   "domain": "payroll"
+  },
+  {
+   "query": "Raise and promotion compensation",
+   "domain": "payroll"
+  },
+  {
+   "query": "Bonus payment processing",
+   "domain": "payroll"
+  },
+  {
+   "query": "Commission calculation",
+   "domain": "payroll"
+  },
+  {
+   "query": "Overtime pay policy",
+   "domain": "payroll"
+  },
+  {
+   "query": "Pay grade and salary bands",
+   "domain": "payroll"
+  },
+  {
+   "query": "Update tax withholding",
+   "domain": "payroll"
+  },
+  {
+   "query": "W-2 form download",
+   "domain": "payroll"
+  },
+  {
+   "query": "Year-end tax documents",
+   "domain": "payroll"
+  },
+  {
+   "query": "State tax withholding",
+   "domain": "payroll"
+  },
+  {
+   "query": "Pre-tax deductions",
+   "domain": "payroll"
+  },
+  {
+   "query": "Post-tax deductions",
+   "domain": "payroll"
+  },
+  {
+   "query": "Garnishment processing",
+   "domain": "payroll"
+  },
+  {
+   "query": "Tax filing status change",
+   "domain": "payroll"
+  },
+  {
+   "query": "Additional tax withholding",
+   "domain": "payroll"
+  },
+  {
+   "query": "Tax refund or owed amount",
+   "domain": "payroll"
+  },
+  {
+   "query": "Payroll cut-off dates",
+   "domain": "payroll"
+  },
+  {
+   "query": "Missed paycheck issue",
+   "domain": "payroll"
+  },
+  {
+   "query": "Payroll correction request",
+   "domain": "payroll"
+  },
+  {
+   "query": "Final paycheck after termination",
+   "domain": "payroll"
+  },
+  {
+   "query": "Severance pay calculation",
+   "domain": "payroll"
+  },
+  {
+   "query": "Payroll advance request",
+   "domain": "payroll"
+  },
+  {
+   "query": "Expense reimbursement",
+   "domain": "payroll"
+  },
+  {
+   "query": "Mileage reimbursement rate",
+   "domain": "payroll"
+  },
+  {
+   "query": "Travel expense submission",
+   "domain": "payroll"
+  },
+  {
+   "query": "Payroll processing timeline",
+   "domain": "payroll"
+  },
+  {
+   "query": "Salary increase effective date",
+   "domain": "payroll"
+  },
+  {
+   "query": "Pay equity analysis",
+   "domain": "payroll"
+  },
+  {
+   "query": "Compensation benchmarking",
+   "domain": "payroll"
+  },
+  {
+   "query": "Market rate for position",
+   "domain": "payroll"
+  },
+  {
+   "query": "Pay transparency policy",
+   "domain": "payroll"
+  },
+  {
+   "query": "Salary negotiation guidelines",
+   "domain": "payroll"
+  },
+  {
+   "query": "Cost of living adjustment",
+   "domain": "payroll"
+  },
+  {
+   "query": "Merit increase budget",
+   "domain": "payroll"
+  },
+  {
+   "query": "Incentive compensation plan",
+   "domain": "payroll"
+  },
+  {
+   "query": "Total compensation statement",
+   "domain": "payroll"
+  }
+ ]
+}

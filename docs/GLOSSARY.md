@@ -39,23 +39,23 @@ A Microsoft framework for building multi-agent conversational AI systems. MDSA d
 A transformer-based model architecture developed by Google. MDSA uses TinyBERT, a distilled version with 67M parameters, for fast domain classification.
 
 ### Baseline Performance
-The performance metrics of a system without optimizations. MDSA's baseline (without caching) averages 625ms per query, which improves to <10ms with caching.
+The performance metrics of a system without optimizations.
 
 ---
 
 ## C
 
 ### Cache Hit Rate
-The percentage of queries that are served from cache rather than requiring full processing. MDSA achieves 60-80% cache hit rates in FAQ scenarios, resulting in 200x speedup.
+The percentage of queries that are served from cache rather than requiring full processing.
 
 ### ChromaDB
 An open-source vector database used by MDSA for storing and retrieving document embeddings in the RAG system. ChromaDB provides fast similarity search for knowledge base queries.
 
 ### Classification Accuracy
-The percentage of queries correctly routed to their intended domain. MDSA's TinyBERT router achieves 94.3% classification accuracy across multiple domains.
+The percentage of queries correctly routed to their intended domain. Measured results are in [benchmarks/README.md](../benchmarks/README.md).
 
 ### Cloud Model
-An AI model accessed via API from cloud providers (OpenAI, Anthropic, Google, etc.). MDSA supports both local models (via Ollama) and cloud models for maximum flexibility.
+An AI model accessed via API from cloud providers (OpenAI, Anthropic, Google, etc.). MDSA has no adapter for these APIs; it runs models through Ollama.
 
 ### Complexity-Based Routing
 MDSA's hybrid orchestration strategy that routes simple queries directly to domain models while sending complex queries through the Phi-2 reasoner. This optimization reduces latency and resource usage.
@@ -80,10 +80,10 @@ A family of open-source language models optimized for coding and reasoning tasks
 A specialized area of knowledge or functionality within MDSA. Each domain has its own model, knowledge base, and configuration. Examples: "clinical_diagnosis", "legal_contracts", "financial_analysis".
 
 ### Domain Classification
-The process of determining which domain a user query belongs to. MDSA uses TinyBERT embeddings and cosine similarity to classify queries in 25-61ms.
+The process of determining which domain a user query belongs to. MDSA uses TinyBERT embeddings and cosine similarity to classify queries.
 
 ### Domain Embedding Cache
-An optimization that caches domain name embeddings to avoid re-encoding them for every query. This provides 80% speedup in domain classification (from 125-310ms to 25-61ms).
+An optimization that caches domain name embeddings to avoid re-encoding them for every query.
 
 ### Domain Model
 The language model assigned to a specific domain. Each domain can use a different model optimized for that domain's tasks (e.g., medical domain uses a medical-tuned model).
@@ -178,10 +178,10 @@ The process of finding relevant documents from a knowledge base to augment an LL
 ## L
 
 ### LangChain
-A popular framework for building applications with language models. MDSA provides 2.4x faster performance and 60% less memory usage compared to LangChain in benchmarks.
+A popular framework for building applications with language models. MDSA has not been benchmarked against it.
 
 ### Latency
-The time delay between sending a query and receiving a response. MDSA's average latency is 625ms for first queries and <10ms for cached queries.
+The time delay between sending a query and receiving a response.
 
 ### LLM (Large Language Model)
 A neural network trained on vast amounts of text data to understand and generate human language. Examples: GPT-4, Claude, Llama, Deepseek.
@@ -194,13 +194,13 @@ A domain-specific knowledge base containing documents relevant only to that doma
 ## M
 
 ### MCP (Model Context Protocol)
-A standardized protocol for connecting AI applications with external tools and data sources. MDSA supports MCP server integration for extended capabilities.
+A standardized protocol for connecting AI applications with external tools and data sources. MDSA keeps a registry of MCP endpoints and checks their health; it does not call MCP tools yet.
 
 ### MD5 Hash
 A cryptographic hash function used by MDSA to generate cache keys from query text. MD5 ensures consistent cache lookups for identical queries.
 
 ### Memory Footprint
-The amount of RAM used by an application. MDSA uses 910MB without Phi-2, or 5,910MB with Phi-2 enabled, compared to 2,300MB for LangChain.
+The amount of RAM used by an application. In MDSA it depends mostly on the models loaded.
 
 ### Model
 A trained neural network used for natural language processing. MDSA supports local models (via Ollama) and cloud models (via API).
@@ -229,7 +229,7 @@ The coordination and management of multiple AI agents or models to accomplish co
 A 2.7B parameter reasoning model developed by Microsoft. MDSA optionally uses Phi-2 for complex multi-step queries requiring advanced reasoning.
 
 ### Precision@K
-A metric measuring the percentage of relevant documents in the top K retrieval results. MDSA achieves 87.3% Precision@3 in RAG retrieval.
+A metric measuring the percentage of relevant documents in the top K retrieval results. It has not been measured for MDSA's RAG retrieval.
 
 ### Prompt
 The text input provided to a language model to generate a response. MDSA uses system prompts to configure agent behavior.
@@ -258,13 +258,13 @@ A technique that enhances LLM responses by retrieving relevant documents from a 
 MDSA's monitoring system that logs every query, domain classification, RAG retrieval, and model response to the dashboard for analysis.
 
 ### Response Cache
-A cache that stores complete responses for previously seen queries. MDSA's response cache provides 200x speedup (<10ms vs 625ms) with 60-80% hit rates.
+A cache that stores complete responses for previously seen queries.
 
 ### REST API
 Representational State Transfer Application Programming Interface - a web service protocol. MDSA exposes REST APIs for integration with external systems.
 
 ### Router
-The component responsible for classifying queries and routing them to appropriate domains. MDSA uses TinyBERT for fast, accurate routing (94.3% accuracy, 25-61ms).
+The component responsible for classifying queries and routing them to appropriate domains. MDSA uses TinyBERT embeddings or keyword matching.
 
 ### Routing Accuracy
 The percentage of queries correctly routed to their intended domain. See [Classification Accuracy](#classification-accuracy).
@@ -290,7 +290,7 @@ Instructions provided to a language model that define its role, behavior, and co
 ## T
 
 ### TinyBERT
-A distilled version of BERT with 67M parameters (vs BERT's 110M). MDSA uses TinyBERT for fast domain classification with 94.3% accuracy in 25-61ms.
+A distilled version of BERT with 67M parameters (vs BERT's 110M). MDSA uses the pretrained model, without fine-tuning, for domain classification.
 
 ### Tool
 An external function or API that agents can call to perform actions or retrieve information. MDSA supports custom tools, MCP tools, and API integrations.
@@ -355,13 +355,13 @@ A sequence of steps to accomplish a complex task. MDSA workflows can involve mul
 ## Performance Terminology
 
 ### Average Latency
-The mean time to process a query across all requests. MDSA's average latency is 625ms without cache, <10ms with cache.
+The mean time to process a query across all requests.
 
 ### Cache Hit Rate
-Percentage of queries served from cache. MDSA achieves 60-80% in FAQ scenarios.
+Percentage of queries served from cache.
 
 ### Classification Time
-Time spent on domain classification. MDSA: 25-61ms with cache, 125-310ms without.
+Time spent on domain classification.
 
 ### End-to-End Latency
 Total time from query input to response output, including all processing steps (classification, RAG, inference, caching).
@@ -370,7 +370,7 @@ Total time from query input to response output, including all processing steps (
 Time spent on model inference only. Typically 500-1500ms depending on model size and query complexity.
 
 ### Memory Usage
-RAM consumed by the framework during operation. MDSA uses 910MB (without Phi-2) or 5,910MB (with Phi-2).
+RAM consumed by the framework during operation.
 
 ### P50/P95/P99
 Percentile metrics indicating latency at 50th, 95th, and 99th percentiles. Useful for understanding tail latency.
@@ -408,16 +408,13 @@ The ability to handle increased load by adding resources. MDSA supports horizont
 ## Comparison Terminology
 
 ### Baseline System
-The reference system for comparison. MDSA comparisons use LangChain as baseline.
+The reference system for comparison.
 
 ### Benchmark
-A standardized test for measuring performance. MDSA benchmarks measure latency, accuracy, and memory usage.
-
-### Competitive Analysis
-Comparison of MDSA with alternative frameworks (LangChain, AutoGen, CrewAI).
+A standardized test for measuring performance. MDSA's benchmark measures routing accuracy and classification latency.
 
 ### Performance Gain
-Improvement over baseline. MDSA shows 2.4x latency improvement and 60% memory reduction vs LangChain.
+Improvement over baseline.
 
 ### Trade-off
 Balancing competing factors (e.g., speed vs accuracy, cost vs quality). MDSA optimizes for local deployment while maintaining high accuracy.
@@ -534,8 +531,8 @@ User: "What are symptoms of diabetes?"
 
 ### Example: Cache Hit
 ```text
-Query 1: "What is machine learning?" → 625ms (cache miss)
-Query 2: "What is machine learning?" → <10ms (cache hit, 200x faster)
+Query 1: "What is machine learning?" → cache miss, full pipeline
+Query 2: "What is machine learning?" → cache hit, stored response
 ```
 
 ---
@@ -547,8 +544,7 @@ For more information, see:
 - **[Architecture Documentation](ARCHITECTURE.md)** - Technical architecture details
 - **[User Guide](USER_GUIDE.md)** - Using MDSA features
 - **[Developer Guide](DEVELOPER_GUIDE.md)** - Development and contribution
-- **[Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md)** - Benchmark methodology
-- **[Research Paper Content](RESEARCH_PAPER_CONTENT.md)** - Academic research
+- **[Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md)** - Caching and request tracking
 
 ---
 

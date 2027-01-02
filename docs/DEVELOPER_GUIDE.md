@@ -1,5 +1,7 @@
 # MDSA Framework - Developer Guide
 
+> **Note:** parts of this guide describe classes that are not in the current release. If an import fails, check the source in [mdsa/](../mdsa/). A rewrite is planned.
+
 **Version**: 1.0.0
 **Date**: 2025-12-06
 **Author**: MDSA Framework Team

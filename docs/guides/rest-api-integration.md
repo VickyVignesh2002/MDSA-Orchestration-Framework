@@ -817,7 +817,7 @@ if response.status_code == 429:  # Too Many Requests
 ---
 
 **Need Help?**
-- GitHub Issues: https://github.com/your-org/mdsa-framework/issues
+- GitHub Issues: https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues
 - Documentation: https://docs.mdsa-framework.com
 - API Status: https://status.mdsa-framework.com
 

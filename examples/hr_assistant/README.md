@@ -12,11 +12,7 @@ Four specialized HR domains:
 
 ## Benchmark Results
 
-**Routing Accuracy**: 74.2% (MEDIUM semantic overlap) ✅
-**Median Latency**: 14ms
-**Status**: Production-ready
-
-HR domains have distinct enough concepts (hiring vs. payroll vs. benefits) for good routing accuracy.
+With these four domains plus the default `general` domain, keyword routing picked the right domain for 68% of 160 labelled queries and TinyBERT for 24%. Set `MDSA_DISABLE_TINYBERT=1` to use keyword routing. See [benchmarks/README.md](../../benchmarks/README.md) for the method and limits.
 
 ## Quick Start
 
@@ -41,16 +37,7 @@ User: View my pay stub
 → Routes to: payroll
 ```
 
-## Performance
-
-| Metric | Value | Status |
-|--------|-------|--------|
-| Routing Accuracy | 74.2% | ✅ PASS (MEDIUM overlap) |
-| Median Latency | 14ms | ✅ PASS |
-| Consistency | Same framework as medical/e-commerce | ✅ Domain-agnostic |
-
 ---
 
-**Framework**: MDSA v1.0.0
 **Industry**: Human Resources
 **License**: Apache 2.0

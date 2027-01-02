@@ -384,6 +384,14 @@ class GlobalRAG:
         logger.debug(f"Added document {doc_id} to GlobalRAG")
         return doc_id
 
+    def log_access(self, domain: str, query: str):
+        """Record that a domain searched the shared documents"""
+        self._access_log.append({
+            'domain': domain,
+            'query': query[:50],
+            'timestamp': time.time()
+        })
+
     def retrieve(
         self,
         query: str,
@@ -405,13 +413,8 @@ class GlobalRAG:
         """
         start_time = time.time()
 
-        # Log access
         if requesting_domain:
-            self._access_log.append({
-                'domain': requesting_domain,
-                'query': query[:50],
-                'timestamp': time.time()
-            })
+            self.log_access(requesting_domain, query)
 
         # Extract keywords
         query_keywords = self._extract_keywords(query.lower())
@@ -911,6 +914,7 @@ class DualRAG:
                         source='global'
                     )
 
+                    self.global_rag.log_access(domain_id, query)
                     logger.debug(f"[RAG] ChromaDB global search: {len(documents)} docs in {retrieval_time_ms:.1f}ms")
 
                 except Exception as e:

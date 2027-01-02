@@ -23,6 +23,7 @@ Then open: http://localhost:9000/welcome
 
 import os
 import sys
+import hmac
 import json
 import logging
 import asyncio
@@ -49,14 +50,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
-from fastapi.requests import Request
-from pydantic import BaseModel
+from fastapi.requests import HTTPConnection, Request
+from pydantic import BaseModel, Field, field_validator
 import uvicorn
 
 # Add project root to path (mdsa/ui/dashboard/app.py -> project_root)
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from mdsa import __version__
 from mdsa.core.orchestrator import TinyBERTOrchestrator
 from mdsa.config.ports import MDSA_DASHBOARD_PORT
 from mdsa.domains.registry import DomainRegistry
@@ -85,7 +87,7 @@ from mdsa.core.rate_limit import (
     upload_rate_limit,
     query_rate_limit
 )
-from mdsa.audit import AuditLogger
+from mdsa.audit import AuditLogger, describe_query
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -94,12 +96,13 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title="MDSA Monitoring Dashboard",
     description="Real-time monitoring and visualization for Multi-Domain Specialized Agentic Orchestration Framework",
-    version="1.0.0"
+    version=__version__
 )
 
 # Setup templates and static files
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["mdsa_version"] = __version__  # lets browsers drop cached scripts after an upgrade
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # Rate limit error handler
@@ -248,7 +251,36 @@ class MCPRegisterRequest(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
-def _get_request_token(request: Request) -> Optional[str]:
+class TrackedRequest(BaseModel):
+    """A request reported by a registered app. Bad values would break the monitor page."""
+    timestamp: datetime = Field(default_factory=datetime.now)
+    query: str = ""
+    domain: str = "unknown"
+    status: str = "unknown"
+    latency_ms: float = Field(default=0, ge=0, le=86_400_000, allow_inf_nan=False)  # at most a day
+    response_preview: str = ""
+    app_id: str = "unknown"
+
+    @field_validator("timestamp")
+    @classmethod
+    def _to_local_time(cls, value: datetime) -> datetime:
+        """Use naive local time, like the dashboard's own records."""
+        try:
+            return value.astimezone().replace(tzinfo=None) if value.tzinfo else value
+        except (OverflowError, OSError) as e:
+            raise ValueError("timestamp is out of range") from e
+
+
+class RagQueryRequest(BaseModel):
+    """Knowledge-base search. Sent as a body so query text stays out of URLs and access logs."""
+    query: str
+    domain_id: str = "general"
+    top_k: int = Field(default=5, ge=1, le=20)
+    search_local: bool = True
+    search_global: bool = True
+
+
+def _get_request_token(request: HTTPConnection) -> Optional[str]:
     """Extract a bearer token from the request header or cookie."""
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
@@ -263,6 +295,69 @@ def _get_request_token(request: Request) -> Optional[str]:
 def _get_request_user(request: Request) -> Optional[Dict[str, Any]]:
     """Return the authenticated user attached by the auth decorator."""
     return getattr(request.state, "user", None)
+
+
+def _get_session_user(connection: HTTPConnection) -> Optional[Dict[str, Any]]:
+    """Return the user behind an HTTP or WebSocket connection's live login session."""
+    token = _get_request_token(connection)
+    if not token:
+        return None
+    db = get_session()
+    try:
+        return secure_get_current_user(token, db) or None
+    finally:
+        db.close()
+
+
+def require_api_access(request: Request) -> None:
+    """
+    Dependency: require a login session.
+
+    Used as a route dependency, not a decorator, because pages in this module also
+    call these endpoint functions directly.
+    """
+    if not _get_session_user(request):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+def require_admin_access(request: Request) -> None:
+    """Dependency: require an admin or owner, for other users' queries and full documents."""
+    user = _get_session_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not secure_has_required_role(user.get("role", ""), "admin"):
+        raise HTTPException(status_code=403, detail="Privileged role required")
+
+
+def _without_documents(result: Dict[str, Any], user: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Return a query result with the retrieved documents removed unless the user is an admin.
+
+    Returns a copy, so the cached result keeps its documents. The answer itself can still
+    draw on, or quote, the knowledge base.
+    """
+    if user and secure_has_required_role(user.get("role", ""), "admin"):
+        return result
+    return {key: value for key, value in result.items() if key != "rag_context"}
+
+
+def _has_service_key(request: Request) -> bool:
+    """Return True when a registered application sent the key in MDSA_SERVICE_KEY."""
+    expected = os.getenv("MDSA_SERVICE_KEY", "")
+    provided = request.headers.get("X-MDSA-Service-Key", "")
+    return bool(expected) and hmac.compare_digest(provided.encode(), expected.encode())
+
+
+def require_service_access(request: Request) -> None:
+    """Dependency: require the service key or any login session."""
+    if not _has_service_key(request):
+        require_api_access(request)
+
+
+def require_document_access(request: Request) -> None:
+    """Dependency: require the service key or an admin, as results contain document text."""
+    if not _has_service_key(request):
+        require_admin_access(request)
 
 
 def require_auth_db(redirect_to_login: bool = True):
@@ -473,13 +568,20 @@ async def welcome_page(request: Request):
     # Get registered apps for display
     apps_list = apps_response.get('apps', [])
 
+    # This page is public: visitors see totals, logged-in users see the details.
+    signed_in = _get_session_user(request) is not None
+    if not signed_in:
+        domains_list, apps_list = [], []
+
     return templates.TemplateResponse(
+        request,
         "welcome.html",
         {
             "request": request,
             "stats": stats,
             "domains": domains_list,
-            "apps": apps_list
+            "apps": apps_list,
+            "signed_in": signed_in
         }
     )
 
@@ -490,6 +592,7 @@ async def admin_monitor_page(request: Request):
     """Real-time monitoring dashboard with visualizations (admin)"""
     user = _get_request_user(request)
     return templates.TemplateResponse(
+        request,
         "monitor.html",
         {"request": request, "user": user}
     )
@@ -510,6 +613,7 @@ async def admin_domains_page(request: Request):
     domains_list = domains_response.get('domains', [])
 
     return templates.TemplateResponse(
+        request,
         "domains.html",
         {
             "request": request,
@@ -552,6 +656,7 @@ async def login_page(request: Request, db: SQLSession = Depends(get_db_session))
         return RedirectResponse(url="/welcome", status_code=302)
 
     return templates.TemplateResponse(
+        request,
         "login.html",
         {"request": request}
     )
@@ -694,6 +799,7 @@ async def admin_rag_page(request: Request):
     rag_response = await get_rag_stats()
 
     return templates.TemplateResponse(
+        request,
         "admin_rag.html",
         {
             "request": request,
@@ -986,13 +1092,13 @@ async def admin_models_page(request: Request):
     domains_list = domains_response.get('domains', [])
 
     return templates.TemplateResponse(
+        request,
         "admin_models.html",
         {
             "request": request,
             "user": user,
             "config": config,
-            "config_json": json.dumps(config),
-            "domains_json": json.dumps(domains_list)
+            "domains": domains_list
         }
     )
 
@@ -1210,6 +1316,7 @@ async def admin_tools_page(request: Request):
     user = _get_request_user(request)
 
     return templates.TemplateResponse(
+        request,
         "admin_tools.html",
         {
             "request": request,
@@ -1469,7 +1576,7 @@ async def health_check():
     return {
         "status": "healthy",
         "timestamp": datetime.now().isoformat(),
-        "version": "1.0.0",
+        "version": __version__,
         "components": {
             "orchestrator": mdsa_orchestrator is not None,
             "domain_registry": domain_registry is not None,
@@ -1479,7 +1586,7 @@ async def health_check():
     }
 
 
-@app.get("/api/apps")
+@app.get("/api/apps", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_registered_apps():
     """List all registered MDSA applications"""
@@ -1505,7 +1612,7 @@ async def list_registered_apps():
     }
 
 
-@app.get("/api/domains")
+@app.get("/api/domains", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_domains():
     """List domains - prioritize running apps, then orchestrator, then config"""
@@ -1735,7 +1842,7 @@ async def register_mcp(request: Request, payload: MCPRegisterRequest):
     return {"status": "registered", "name": payload.name}
 
 
-@app.get("/api/models")
+@app.get("/api/models", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def list_models():
     """List all loaded models from all MDSA apps"""
@@ -1876,7 +1983,7 @@ async def list_models():
     }
 
 
-@app.get("/api/rag")
+@app.get("/api/rag", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_rag_stats():
     """Get RAG statistics - prioritize dashboard's own RAG, then registered apps"""
@@ -1949,15 +2056,9 @@ async def get_rag_stats():
 # CENTRALIZED RAG API ENDPOINTS (Platform-Agnostic)
 # ============================================================================
 
-@app.post("/api/rag/query")
+@app.post("/api/rag/query", dependencies=[Depends(require_document_access)])
 @query_rate_limit()
-async def query_rag(
-    query: str,
-    domain_id: str = "general",
-    top_k: int = 5,
-    search_local: bool = True,
-    search_global: bool = True
-):
+async def query_rag(rag_request: RagQueryRequest):
     """
     Query the centralized RAG system (accessible by all platforms).
 
@@ -1968,16 +2069,17 @@ async def query_rag(
 
     try:
         # Register domain if not exists
+        domain_id = rag_request.domain_id
         if domain_id not in dual_rag.local_rags:
             dual_rag.register_domain(domain_id)
 
         # Query RAG
         results = dual_rag.retrieve(
-            query=query,
+            query=rag_request.query,
             domain_id=domain_id,
-            top_k=top_k,
-            search_local=search_local,
-            search_global=search_global
+            top_k=rag_request.top_k,
+            search_local=rag_request.search_local,
+            search_global=rag_request.search_global
         )
 
         # Convert results to serializable format
@@ -2017,7 +2119,7 @@ async def query_rag(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/rag/documents/all")
+@app.get("/api/rag/documents/all", dependencies=[Depends(require_admin_access)])
 @api_rate_limit()
 async def get_all_rag_documents():
     """
@@ -2064,7 +2166,7 @@ async def get_all_rag_documents():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/rag/stats")
+@app.get("/api/rag/stats", dependencies=[Depends(require_service_access)])
 @api_rate_limit()
 async def get_centralized_rag_stats():
     """
@@ -2103,7 +2205,7 @@ async def get_centralized_rag_stats():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/metrics")
+@app.get("/api/metrics", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_metrics():
     """Get aggregated system metrics from all MDSA apps"""
@@ -2188,15 +2290,15 @@ async def get_metrics():
     if not apps:
         local_metrics = get_current_metrics()
         aggregated_metrics.update({
-            "total_domains": local_metrics.get('domains', 0),
-            "total_requests": local_metrics.get('total_requests', 0),
+            "total_domains": local_metrics['domains']['total'],
+            "total_requests": local_metrics['requests']['total'],
             "rag_documents": 0
         })
 
     return aggregated_metrics
 
 
-@app.get("/api/requests")
+@app.get("/api/requests", dependencies=[Depends(require_admin_access)])
 @api_rate_limit()
 async def get_requests(limit: int = 100):
     """Get request history"""
@@ -2207,8 +2309,8 @@ async def get_requests(limit: int = 100):
     }
 
 
-@app.post("/api/requests/track")
-async def track_request(tracking_data: Dict):
+@app.post("/api/requests/track", dependencies=[Depends(require_service_access)])
+async def track_request(tracking_data: TrackedRequest):
     """
     Receive request tracking data from registered applications.
 
@@ -2216,35 +2318,24 @@ async def track_request(tracking_data: Dict):
     their request data to the dashboard for centralized monitoring.
 
     Args:
-        tracking_data: Dictionary containing request metadata
+        tracking_data: Request metadata; invalid values are rejected with 422
 
     Returns:
         Status confirmation
     """
-    global request_history
+    request_history.append({
+        **tracking_data.model_dump(),
+        "timestamp": tracking_data.timestamp.isoformat(),
+        "response_preview": tracking_data.response_preview[:100],
+    })
 
-    try:
-        request_history.append({
-            "timestamp": tracking_data.get("timestamp", datetime.now().isoformat()),
-            "query": tracking_data.get("query", ""),
-            "domain": tracking_data.get("domain", "unknown"),
-            "status": tracking_data.get("status", "unknown"),
-            "latency_ms": tracking_data.get("latency_ms", 0),
-            "response_preview": tracking_data.get("response_preview", "")[:100],
-            "app_id": tracking_data.get("app_id", "unknown")
-        })
+    # Limit history size to prevent memory issues
+    if len(request_history) > 1000:
+        request_history.pop(0)
 
-        # Limit history size to prevent memory issues
-        if len(request_history) > 1000:
-            request_history.pop(0)
+    logger.debug(f"[Track] Received request from {tracking_data.app_id}: query length={len(tracking_data.query)}")
 
-        logger.debug(f"[Track] Received request from {tracking_data.get('app_id')}: {tracking_data.get('query', '')[:50]}")
-
-        return {"status": "tracked", "history_size": len(request_history)}
-
-    except Exception as e:
-        logger.error(f"Failed to track request: {e}")
-        raise HTTPException(status_code=500, detail=f"Tracking failed: {str(e)}")
+    return {"status": "tracked", "history_size": len(request_history)}
 
 
 @app.post("/api/query")
@@ -2265,7 +2356,7 @@ async def process_query(request: Request, query_request: QueryRequest):
         cached["domain"] = cached_domain
         cached["metadata"] = metadata
         logger.info(f"[Cache Hit] Returning cached response for query: {query_request.query[:50]}...")
-        return cached
+        return _without_documents(cached, _get_request_user(request))
 
     start_time = datetime.now()
 
@@ -2315,11 +2406,11 @@ async def process_query(request: Request, query_request: QueryRequest):
             details={
                 "domain": result_domain,
                 "latency_ms": latency_ms,
-                "query_preview": query_request.query[:120],
+                **describe_query(query_request.query),
             },
         )
 
-        return result
+        return _without_documents(result, user)
 
     except Exception as e:
         user = _get_request_user(request)
@@ -2331,13 +2422,13 @@ async def process_query(request: Request, query_request: QueryRequest):
             outcome="error",
             details={
                 "error": str(e),
-                "query_preview": query_request.query[:120],
+                **describe_query(query_request.query),
             },
         )
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/visualization-data")
+@app.get("/api/visualization-data", dependencies=[Depends(require_api_access)])
 @api_rate_limit()
 async def get_visualization_data():
     """Get data formatted for D3.js visualizations"""
@@ -2456,6 +2547,9 @@ async def get_visualization_data():
 @app.websocket("/ws/metrics")
 async def metrics_websocket(websocket: WebSocket):
     """WebSocket endpoint for real-time metrics streaming"""
+    if not _get_session_user(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     active_connections.append(websocket)
 
@@ -2464,6 +2558,7 @@ async def metrics_websocket(websocket: WebSocket):
             # Keep connection alive and send aggregated metrics every 2 seconds
             # Use aggregated metrics from all registered apps
             aggregated = await get_metrics()
+            local = get_current_metrics()
 
             # Format for monitor page compatibility
             metrics = {
@@ -2474,8 +2569,9 @@ async def metrics_websocket(websocket: WebSocket):
                 },
                 "requests": {
                     "total": aggregated.get('total_requests', 0),
-                    "recent": 0
+                    "recent": local["requests"]["recent"]
                 },
+                "orchestrator": local["orchestrator"],
                 "models": {
                     "total": aggregated.get('total_models', 0)
                 },
@@ -2492,8 +2588,16 @@ async def metrics_websocket(websocket: WebSocket):
             await websocket.send_json(metrics)
             await asyncio.sleep(2)
 
+            # Stop streaming once the user logs out or the session expires.
+            if not _get_session_user(websocket):
+                await websocket.close(code=1008)
+                break
+
     except WebSocketDisconnect:
-        active_connections.remove(websocket)
+        pass
+    finally:
+        if websocket in active_connections:
+            active_connections.remove(websocket)
 
 
 # ============================================================================

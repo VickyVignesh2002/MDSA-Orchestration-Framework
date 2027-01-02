@@ -1,6 +1,8 @@
 # MDSA Dashboard Guide
 
-The MDSA Framework includes a production-ready monitoring dashboard for real-time visibility into system performance, domain routing, and knowledge base management.
+> **Note:** parts of this guide describe classes that are not in the current release. If an import fails, check the source in [mdsa/](../mdsa/). A rewrite is planned.
+
+The MDSA Framework includes a monitoring dashboard for real-time visibility into system performance, domain routing, and knowledge base management.
 
 ## Overview
 

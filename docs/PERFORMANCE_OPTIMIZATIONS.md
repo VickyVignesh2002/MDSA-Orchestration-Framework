@@ -1,21 +1,17 @@
 # MDSA Performance Optimizations
-## Critical Fixes - December 24, 2025
 
 ---
 
 ## Overview
 
-This document details all performance optimizations implemented in MDSA v1.0.0, including:
-- Domain embedding caching (80% faster)
-- Response caching (200x speedup)
-- Request tracking integration
+This document describes three optimizations added in v1.0.0: domain embedding caching, response caching, and request tracking. Their effect on end-to-end latency has not been benchmarked. Routing accuracy and classification latency are measured in [benchmarks/README.md](../benchmarks/README.md).
 
 ---
 
 ## Fix #1: Domain Embedding Cache
 
 ### Problem
-Domain embeddings were being recomputed on **every single request**, wasting 100-250ms per classification.
+Domain embeddings were being recomputed on **every single request**.
 
 ### Solution
 Precompute and cache domain embeddings once, then reuse them for all subsequent queries.
@@ -62,32 +58,19 @@ class TinyBERTRouter:
             similarity = F.cosine_similarity(query_embedding, domain_embedding)
 ```
 
-### Performance Impact
-
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Domain Classification | 125-310ms | 25-61ms | **80% faster** |
-| Memory Overhead | 0MB | ~5MB | Negligible |
-
-**Breakdown:**
-- Query embedding: 25ms
-- Similarity computation: 10-15ms
-- Overhead: 3ms
-- **Total:** 38-43ms (vs 175ms before)
-
 ---
 
 ## Fix #2: Response Caching
 
 ### Problem
-Identical queries were being processed from scratch every time, taking 585-2141ms even for FAQ-style questions.
+Identical queries were being processed from scratch every time.
 
 ### Solution
 Cache responses using MD5 hash of normalized query as key, with FIFO eviction.
 
 ### Implementation
 
-**File:** `chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py`
+**File:** `examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py`
 
 ```python
 class MedicalChatbot:
@@ -125,19 +108,6 @@ class MedicalChatbot:
         return response
 ```
 
-### Performance Impact
-
-| Scenario | First Query | Cached Query | Speedup |
-|----------|-------------|--------------|---------|
-| Simple | 585ms | <10ms | **58x** |
-| Medium (RAG) | 1,243ms | <10ms | **124x** |
-| Complex (Phi-2) | 2,141ms | <10ms | **214x** |
-
-**Cache Statistics:**
-- Hit rate: 60-80% (FAQ scenarios)
-- Miss rate: 20-40% (unique queries)
-- Memory: ~50MB (100 cached responses)
-
 ---
 
 ## Fix #3: Request Tracking Integration
@@ -155,7 +125,7 @@ Create HTTP bridge for chatbot to send tracking data to dashboard in real-time.
 **File:** `mdsa/ui/dashboard/app.py`
 
 ```python
-@app.post("/api/requests/track")
+@app.post("/api/requests/track", dependencies=[Depends(require_service_access)])
 async def track_request(tracking_data: Dict):
     """Receive request tracking from external apps."""
     global request_history
@@ -177,7 +147,7 @@ async def track_request(tracking_data: Dict):
 
 **Chatbot (Sender):**
 
-**File:** `chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py`
+**File:** `examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py`
 
 ```python
 def _track_to_dashboard(self, request_data: Dict):
@@ -187,6 +157,7 @@ def _track_to_dashboard(self, request_data: Dict):
             requests.post(
                 "http://localhost:9000/api/requests/track",
                 json=request_data,
+                headers={"X-MDSA-Service-Key": os.getenv("MDSA_SERVICE_KEY", "")},
                 timeout=1
             )
         except:
@@ -205,43 +176,12 @@ self._track_to_dashboard({
 })
 ```
 
-### Performance Impact
-
-- **Latency overhead:** 0ms (non-blocking)
-- **Dashboard updates:** Real-time
-- **Graph accuracy:** 100% (shows actual requests)
-
----
-
-## Combined Performance Summary
-
-### End-to-End Latency
-
-| Scenario | Before | After (First) | After (Cached) |
-|----------|--------|---------------|----------------|
-| Simple query | 685ms | 585ms | <10ms |
-| FAQ query | 685ms | 585ms | <10ms (80% hit rate) |
-| Complex query | 2,330ms | 2,141ms | <10ms |
-
-**Average improvement:** 15-90% depending on cache hit rate
-
-### Memory Footprint
-
-| Component | Memory |
-|-----------|--------|
-| TinyBERT | 270MB |
-| Domain embedding cache | 5MB |
-| Response cache (100 entries) | 50MB |
-| **Total increase** | **55MB** |
-
-**Memory trade-off:** 55MB for 80% + 200x performance gains ✅
-
 ---
 
 ## Testing & Verification
 
 ### Automated Tests
-Run: `python test_all_fixes.py`
+Run: `python scripts/manual_dashboard_check.py`
 
 Verifies:
 - ✅ Domain embedding cache code present
@@ -261,9 +201,8 @@ Verifies:
 2. **Response Cache:**
    ```bash
    # Send same query twice in chatbot
-   python chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py
-   # Query 1: 600-2000ms
-   # Query 2 (same): <10ms with "[CACHE HIT]" in console
+   python examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py
+   # The second query prints "[CACHE HIT]" in the console
    ```
 
 3. **Request Tracking:**
@@ -280,7 +219,7 @@ Verifies:
 
 ### Cache Not Working
 
-**Symptom:** All queries take 600ms+
+**Symptom:** Repeated queries are as slow as new ones
 **Check:** Look for `[CACHE HIT]` in console logs
 **Fix:** Verify `_cache_key()` method exists in chatbot
 
@@ -288,7 +227,7 @@ Verifies:
 
 **Symptom:** Dashboard shows demo data only
 **Check:** Dashboard console for `[Track] Received request from medical-chatbot`
-**Fix:** Ensure both dashboard (port 9000) and chatbot (port 7860) are running
+**Fix:** Ensure both dashboard (port 9000) and chatbot (port 7860) are running with the same `MDSA_SERVICE_KEY`
 
 ### Memory Issues
 
@@ -299,13 +238,7 @@ Verifies:
 
 ## Future Optimizations
 
-1. **Async RAG Retrieval** - 30-40% faster (parallel retrieval)
-2. **LRU Cache** - Better hit rate than FIFO (+10-15%)
-3. **GPU Acceleration** - 5-10x faster inference
-4. **Streaming Responses** - Better perceived performance
-
----
-
-**Document Version:** 1.0
-**Last Updated:** December 24, 2025
-**Status:** Production Ready
+1. Async RAG retrieval
+2. LRU cache instead of FIFO
+3. GPU acceleration
+4. Streaming responses

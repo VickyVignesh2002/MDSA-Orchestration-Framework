@@ -177,4 +177,3 @@ python mdsa/ui/dashboard/app.py
 
 **Time to completion:** ~5 minutes
 **Difficulty:** Beginner-friendly
-**Status:** Production Ready

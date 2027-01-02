@@ -216,7 +216,7 @@
         <h1>Model Configuration</h1>
         <p>Configure orchestration and domain models</p>
         <div class="user-info">
-            Logged in as: <strong>{{ user.name }}</strong>
+            Logged in as: <strong>{{ user.username }}</strong>
             <button class="logout-btn" onclick="logout()">Logout</button>
         </div>
     </div>
@@ -322,8 +322,12 @@
     </div>
 
     <script>
-        let currentConfig = {{ config_json | safe }};
-        let domains = {{ domains_json | safe }};
+        // Escape untrusted text (uploaded documents, app and tool names) for HTML.
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    </script>
+    <script>
+        let currentConfig = {{ config | tojson }};
+        let domains = {{ domains | tojson }};
         let availableModels = [];
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -358,8 +362,8 @@
             container.innerHTML = availableModels.map(m => {
                 const name = m.model_name || m.name || m.model || m;
                 const domain = m.domain_name || m.domain || '';
-                const badge = domain ? `<span class="model-badge">${domain}</span>` : '';
-                return `<li>${name} ${badge}</li>`;
+                const badge = domain ? `<span class="model-badge">${esc(domain)}</span>` : '';
+                return `<li>${esc(name)} ${badge}</li>`;
             }).join('');
         }
 
@@ -371,12 +375,12 @@
                 const item = document.createElement('div');
                 item.className = 'domain-model-item';
                 item.innerHTML = `
-                    <h4>${domain.domain_id}</h4>
+                    <h4>${esc(domain.domain_id)}</h4>
                     <div class="model-selector">
-                        <select id="domain-${domain.domain_id}" data-domain="${domain.domain_id}">
+                        <select id="domain-${esc(domain.domain_id)}" data-domain="${esc(domain.domain_id)}">
                             ${getModelOptions(domain.model || domain.model_name)}
                         </select>
-                        <span style="color: #666; font-size: 13px;">Current: ${domain.model || domain.model_name || 'Not configured'}</span>
+                        <span style="color: #666; font-size: 13px;">Current: ${esc(domain.model || domain.model_name || 'Not configured')}</span>
                     </div>
                 `;
                 container.appendChild(item);
@@ -405,7 +409,7 @@
             return modelNames.map(model => {
                 const selected = model === currentModel ? 'selected' : '';
                 const displayName = String(model).replace('ollama://', '');
-                return `<option value="${model}" ${selected}>${displayName}</option>`;
+                return `<option value="${esc(model)}" ${selected}>${esc(displayName)}</option>`;
             }).join('');
         }
 

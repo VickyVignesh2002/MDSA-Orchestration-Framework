@@ -5,6 +5,47 @@ All notable changes to the MDSA (Multi-Domain Specialized Agentic Orchestration)
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - Unreleased
+
+### Security
+- Domain names supplied by a registered app can no longer run script on the model configuration page.
+- Dashboard data endpoints (`/api/requests`, `/api/requests/track`, `/api/metrics`, `/api/apps`, `/api/domains`, `/api/models`, `/api/rag*`, `/api/visualization-data`) and the `/ws/metrics` WebSocket now require a login, and `/api/requests`, `/api/rag/documents/all` and `/api/rag/query` an admin role (or, for searches, the service key). In 2.1.0 anyone who could reach the port could read the query history.
+- Uploaded document text, and tool, model and domain names, are now escaped in the admin pages. Before, a crafted document could run scripts in an administrator's browser.
+- Tool API keys are encrypted with a key generated for the installation when `MDSA_ENCRYPTION_KEY` is not set, instead of a default key published in the source. Keys saved by 2.1.0 can still be read; save them again to re-encrypt them.
+- The audit log stores the length of each query instead of its first 120 characters. Set `MDSA_AUDIT_QUERY_TEXT=1` to keep the text.
+- The prompt-injection filter catches phrasings such as "ignore all previous instructions" and no longer blocks every mention of "system prompt". It remains a heuristic, not a security boundary.
+- The `examples/ollama_agents` web UI escapes queries and model output and rejects cross-site requests.
+
+### Changed
+- **Action needed:** applications that report to the dashboard or query its knowledge base must send the `X-MDSA-Service-Key` header, matching `MDSA_SERVICE_KEY` in the dashboard's environment.
+- **Action needed:** `POST /api/rag/query` takes a JSON body instead of URL parameters, so query text stays out of access logs. `top_k` is limited to 20.
+- `/api/query` returns the retrieved documents (`rag_context`) only to admins.
+- TinyBERT is no longer disabled on Python 3.13 and later, so routing behaves the same on every Python version. First use downloads about 290 MB. Keyword routing was more accurate in our benchmark; set `MDSA_DISABLE_TINYBERT=1` to use it. `MDSA_FORCE_TINYBERT` no longer has any effect.
+- Keyword confidence now reflects how clearly one domain matched: 0.9 for a single matching domain, 0.7 for a majority, 0.5 for a tie, 0.0 for no match. With the default threshold of 0.85, clear matches are answered and the rest are escalated. In 2.1.0 every query in our medical test set was escalated.
+- `/api/requests/track` rejects malformed records with status 422.
+- In keyword routing, the catch-all `general` domain is chosen only when no specific domain matches.
+
+### Added
+- `IntentRouter.backend`, and `router` in the result metadata, report whether TinyBERT or keywords made the decision.
+- `benchmarks/run.py` replaces the previous benchmark scripts. It compares routers on the same domains and reports confidence intervals.
+
+### Fixed
+- The dashboard monitor page shows real totals and draws its charts again, the timeline included.
+- The dashboard shows the signed-in user, the domain names and models, and the running version.
+- The dashboard works with current FastAPI and Starlette releases, where every page failed with "unhashable type: 'dict'". It now needs FastAPI 0.108 or later.
+- Searches of the shared documents are counted when ChromaDB is used.
+- Requests that arrive in the same millisecond no longer share a correlation ID.
+- Latency is measured with the precise timer. On Windows a fast request could show as 0 ms.
+- The model cache removes the least recently used model even when several were used at the same clock reading.
+- The README quick start raised `KeyError: 'domain'`.
+- Writing an audit event no longer re-reads the whole log, and concurrent writes within one process no longer break the hash chain.
+- `examples/medical_chatbot` imported modules from a directory that is not in the repository.
+
+### Removed
+- Accuracy, latency, memory and cost figures, and comparisons with LangChain, AutoGen and CrewAI, for which the repository has no supporting measurements.
+
+Versions 2.0.0 and 2.1.0 were released without changelog entries.
+
 ## [1.0.1] - 2025-12-31
 
 ### Fixed
@@ -116,15 +157,15 @@ None - all changes are backward compatible.
 
 #### Core Framework
 - Multi-domain orchestration with TinyBERT-based router for intelligent query routing
-- Dual RAG system combining global knowledge base (10k docs) and domain-specific local knowledge (1k docs per domain)
+- Dual RAG system combining global knowledge base and domain-specific local knowledge
 - Hybrid reasoning with Phi-2 model for complex queries requiring multi-step logic
 - 17 core framework modules implementing complete orchestration pipeline
 - Real-time monitoring dashboard with interactive visualizations
 - Request tracking and performance analytics
 
 #### Performance Optimizations
-- Domain embedding cache - eliminates redundant embedding computation (100-250ms savings per request)
-- Response caching system with MD5 key hashing and FIFO eviction (200x speedup on cache hits)
+- Domain embedding cache - eliminates redundant embedding computation
+- Response caching system with MD5 key hashing and FIFO eviction
 - Lazy precomputation of domain embeddings on first classification
 - Cache invalidation on domain configuration changes
 
@@ -149,19 +190,7 @@ None - all changes are backward compatible.
 - Configuration hot-reload without server restart
 - Detailed implementation guides and testing instructions
 
-### Performance
-
-#### Latency Improvements
-- Domain classification: 25-61ms (vs 125-310ms baseline) - **80% faster**
-- First query response: 585-2141ms (15% faster than baseline)
-- Cached query response: <10ms - **200x faster**
-- Overall improvement: 15-90% depending on cache hit rate
-
-#### Cache Efficiency
-- Cache hit rate: 60-80% for FAQ scenarios
-- Cache capacity: 100 unique queries (configurable)
-- Cache key: MD5 hash of normalized query text
-- Eviction strategy: FIFO (First-In-First-Out)
+> The performance figures originally listed here were removed in 2.1.1 because no supporting measurements exist.
 
 ### Fixed
 

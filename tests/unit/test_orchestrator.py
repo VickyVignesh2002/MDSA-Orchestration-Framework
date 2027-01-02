@@ -119,7 +119,7 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
         # Query with no matching keywords (will have low confidence in keyword mode)
         result = self.orchestrator.process_request("Random unrelated query")
 
-        # Should be escalated due to low confidence (0.5 < 0.85 threshold)
+        # Should be escalated due to low confidence (0.0 < 0.85 threshold)
         self.assertEqual(result['status'], 'escalated')
         self.assertTrue(result['metadata']['requires_human_review'])
 
@@ -160,6 +160,12 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
                 final_stats['requests_success'],
                 initial_success + 1
             )
+
+    def test_latency_does_not_depend_on_the_wall_clock(self):
+        """The wall clock of Windows can stand still for 15 ms."""
+        with patch("mdsa.core.orchestrator.time.time", return_value=1.0):
+            result = self.orchestrator.process_request("transfer money")
+        self.assertGreater(result["metadata"]["latency_ms"], 0)
 
     def test_latency_tracking(self):
         """Test latency is tracked for requests."""
@@ -227,16 +233,11 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
         self.assertGreater(len(messages_received), 0)
 
     def test_correlation_id_generation(self):
-        """Test unique correlation IDs are generated."""
+        """Requests get different correlation IDs, even in the same millisecond."""
         self.orchestrator.register_domain("finance", "Finance", ["money"])
-
-        result1 = self.orchestrator.process_request("Query 1")
-        result2 = self.orchestrator.process_request("Query 2")
-
-        corr_id1 = result1['metadata']['correlation_id']
-        corr_id2 = result2['metadata']['correlation_id']
-
-        self.assertNotEqual(corr_id1, corr_id2)
+        with patch("mdsa.core.orchestrator.time.time", return_value=1.0):
+            ids = {self.orchestrator.process_request("Query")["metadata"]["correlation_id"] for _ in range(20)}
+        self.assertEqual(len(ids), 20)
 
     def test_process_request_with_context(self):
         """Test processing request with context parameter."""

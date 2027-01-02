@@ -24,8 +24,8 @@
 pip install mdsa-framework
 
 # Option B: From source
-git clone https://github.com/your-org/mdsa-framework.git
-cd mdsa-framework
+git clone https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework.git
+cd MDSA-Orchestration-Framework
 pip install -e .
 ```
 
@@ -118,7 +118,7 @@ pip install .
 python -c "from mdsa import TinyBERTOrchestrator; print('Success!')"
 
 # Run automated tests
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 ```
 
 ---
@@ -137,10 +137,6 @@ EMBEDDER_MODEL=sentence-transformers/all-MiniLM-L6-v2
 # === Ollama Configuration (Local Models) ===
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=deepseek-v3.1
-
-# === Cloud API Keys (Optional) ===
-OPENAI_API_KEY=your_key_here
-ANTHROPIC_API_KEY=your_key_here
 
 # === Performance Settings ===
 MAX_CACHE_SIZE=100
@@ -250,7 +246,7 @@ print(f"Response: {result['response']}")
 
 ```bash
 # Run all tests
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 
 # Expected output:
 # ✓ 9+ tests passed
@@ -269,7 +265,7 @@ python test_all_fixes.py
 - [ ] Send query: "Patient has chest pain"
 - [ ] Note response time (600-2000ms)
 - [ ] Send SAME query again
-- [ ] Verify `[CACHE HIT]` in console and <10ms response
+- [ ] Verify `[CACHE HIT]` in console
 
 **3. Monitoring - Request Tracking**
 - [ ] Start both dashboard and chatbot
@@ -509,13 +505,10 @@ ROUTER_MODEL=prajjwal1/bert-tiny  # Already smallest
 
 ## Support
 
-- **Documentation:** [docs/](docs/)
+- **Documentation:** [docs/](index.md)
 - **Issues:** GitHub Issues
-- **Research Paper:** [docs/RESEARCH_PAPER_CONTENT.md](docs/RESEARCH_PAPER_CONTENT.md)
-- **API Reference:** [docs/API.md](docs/API.md)
 
 ---
 
 **Version:** 1.0.0
 **Last Updated:** December 24, 2025
-**Status:** Production Ready

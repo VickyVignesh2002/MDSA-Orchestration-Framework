@@ -99,8 +99,8 @@ pip install mdsa-framework
 **Option B: Install from source**:
 ```bash
 # Clone repository
-git clone https://github.com/your-org/mdsa-framework.git
-cd mdsa-framework
+git clone https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework.git
+cd MDSA-Orchestration-Framework
 
 # Install in development mode
 pip install -e .
@@ -175,7 +175,7 @@ domains:
 # Router configuration
 router:
   model: TinyBERT  # Fast domain classification
-  cache_embeddings: true  # 80% faster
+  cache_embeddings: true
 
 # RAG configuration
 rag:
@@ -582,7 +582,7 @@ Expected: Routed to `general` domain, provides hours (Monday-Friday, 9 AM - 6 PM
 You: How much does the Pro plan cost?
 ```
 
-Run this query again. Second time should show "Cache: HIT" and much faster latency (<10ms vs 500+ms).
+Run this query again. Second time should show "Cache: HIT" and lower latency.
 
 ---
 
@@ -758,7 +758,7 @@ You now have a solid foundation to build sophisticated multi-domain AI applicati
 ---
 
 **Need Help?**
-- GitHub Issues: https://github.com/your-org/mdsa-framework/issues
+- GitHub Issues: https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues
 - Documentation: https://docs.mdsa-framework.com
 - Community Forum: https://forum.mdsa-framework.com
 

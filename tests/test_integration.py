@@ -123,26 +123,21 @@ class TestModelCachingIntegration:
         # Should have at most 1 model loaded (all queries use same domain)
         assert stats['models_loaded'] <= 1, "Should reuse cached model"
 
-    def test_lru_eviction_integration(self, model_manager, support_domain, finance_domain):
+    def test_lru_eviction_integration(self, model_manager, tiny_model_config, monkeypatch):
         """Test LRU eviction in real usage scenario."""
         # Create manager with max_models=1
         manager = model_manager
         manager.registry.max_models = 1
+        # Stand-ins: the real domain models take several GB
+        monkeypatch.setattr(manager.loader, "load", lambda config: (object(), object()))
+        monkeypatch.setattr(manager, "_check_memory_availability", lambda *args: True)
 
-        # Load first model
-        try:
-            model1, tok1 = manager.get_or_load("model1", support_domain)
-            assert manager.registry.is_loaded("model1")
+        manager.get_or_load("model1", tiny_model_config)
+        assert manager.registry.is_loaded("model1")
 
-            # Load second model (should evict first)
-            model2, tok2 = manager.get_or_load("model2", finance_domain)
-            assert manager.registry.is_loaded("model2")
-
-            # First model should be evicted
-            # (may or may not be, depending on if models are actually different)
-        except MemoryError:
-            # Expected if insufficient memory
-            pytest.skip("Insufficient memory for test")
+        manager.get_or_load("model2", tiny_model_config)
+        assert manager.registry.is_loaded("model2")
+        assert not manager.registry.is_loaded("model1")
 
 
 # ============================================================================

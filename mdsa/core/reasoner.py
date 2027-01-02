@@ -138,7 +138,7 @@ Provide ONLY the JSON output, nothing else.
         Returns:
             ReasoningResult with execution plan
         """
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         # Check cache
         if self.enable_caching and query in self._cache:
@@ -155,7 +155,7 @@ Provide ONLY the JSON output, nothing else.
             # For now, using a simplified heuristic-based approach
             execution_plan = self._generate_plan_heuristic(query)
 
-            reasoning_time_ms = (time.time() - start_time) * 1000
+            reasoning_time_ms = (time.perf_counter() - start_time) * 1000
 
             result = ReasoningResult(
                 success=True,
@@ -174,7 +174,7 @@ Provide ONLY the JSON output, nothing else.
             return result
 
         except Exception as e:
-            reasoning_time_ms = (time.time() - start_time) * 1000
+            reasoning_time_ms = (time.perf_counter() - start_time) * 1000
             logger.error(f"Reasoning failed: {e}")
 
             return ReasoningResult(

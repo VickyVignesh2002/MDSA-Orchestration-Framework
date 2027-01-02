@@ -6,13 +6,14 @@ Main orchestration engine coordinating intent routing, state management, and exe
 
 import logging
 import os
+import secrets
 import time
 import json
 from pathlib import Path
 from typing import Any, Dict, Optional, List
 
 from mdsa.agents import AgentRegistry, load_agent_declarations
-from mdsa.audit import AuditLogger
+from mdsa.audit import AuditLogger, describe_query
 from mdsa.core.communication_bus import MessageBus, MessageType
 from mdsa.core.router import IntentRouter
 from mdsa.core.state_machine import StateMachine, WorkflowState
@@ -99,7 +100,7 @@ class TinyBERTOrchestrator:
         self.config = self._load_config(config_path)
         self.version = str(
             self.config.get("framework", {}).get("version")
-            or self.config.get("version", "2.1.0")
+            or self.config.get("version", "2.1.1")
         )
 
         # Hardware detection
@@ -222,7 +223,7 @@ class TinyBERTOrchestrator:
         if not isinstance(framework, dict):
             framework = {"name": "MDSA"}
         if "version" not in framework:
-            framework["version"] = str(normalized.get("version", "2.1.0"))
+            framework["version"] = str(normalized.get("version", "2.1.1"))
         normalized["framework"] = framework
         return normalized
 
@@ -278,7 +279,7 @@ class TinyBERTOrchestrator:
         return self._normalize_config({
             'framework': {
                 'name': 'MDSA',
-                'version': '2.1.0'
+                'version': '2.1.1'
             },
             'orchestrator': {
                 'confidence_threshold': 0.85,
@@ -558,8 +559,8 @@ class TinyBERTOrchestrator:
             >>> result = orchestrator.process_request("Transfer money")
             >>> print(result['metadata']['domain'])
         """
-        start_time = time.time()
-        correlation_id = f"req_{int(time.time() * 1000)}"
+        start_time = time.perf_counter()
+        correlation_id = f"req_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
         context = context or {}
         actor = str(context.get("actor") or context.get("user_id") or "system")
 
@@ -574,7 +575,7 @@ class TinyBERTOrchestrator:
                 action="request_received",
                 resource="orchestrator.process_request",
                 outcome="started",
-                details={"correlation_id": correlation_id, "query_preview": query[:120]},
+                details={"correlation_id": correlation_id, **describe_query(query)},
             )
 
             # Phase 8: Check query complexity for hybrid routing
@@ -597,7 +598,7 @@ class TinyBERTOrchestrator:
             domain, confidence = self.router.classify(query)
 
             self.logger.info(
-                f"Query classified (TinyBERT): domain={domain}, confidence={confidence:.3f}, "
+                f"Query classified ({self.router.backend}): domain={domain}, confidence={confidence:.3f}, "
                 f"query='{query[:50]}...'"
             )
 
@@ -617,7 +618,7 @@ class TinyBERTOrchestrator:
                         confidence,
                         correlation_id,
                         actor,
-                        latency_ms=(time.time() - start_time) * 1000,
+                        latency_ms=(time.perf_counter() - start_time) * 1000,
                     )
 
             # 3. VALIDATE_PRE
@@ -636,7 +637,7 @@ class TinyBERTOrchestrator:
             )
 
             if not pre_validation.valid:
-                latency_ms = (time.time() - start_time) * 1000
+                latency_ms = (time.perf_counter() - start_time) * 1000
                 self.stats['requests_total'] += 1
                 self.stats['requests_failed'] += 1
                 self.stats['requests_rejected'] += 1
@@ -665,6 +666,7 @@ class TinyBERTOrchestrator:
                     'metadata': {
                         'domain': domain,
                         'confidence': confidence,
+                        'router': self.router.backend,
                         'correlation_id': correlation_id,
                         'latency_ms': latency_ms,
                         'validation': pre_validation.to_dict(),
@@ -677,7 +679,7 @@ class TinyBERTOrchestrator:
             rag_context = []
             rag_retrieval_time_ms = 0
             if self.enable_rag and self.dual_rag:
-                rag_start = time.time()
+                rag_start = time.perf_counter()
                 try:
                     rag_results = self.dual_rag.retrieve(
                         query=query,
@@ -701,7 +703,7 @@ class TinyBERTOrchestrator:
                                     'metadata': doc.metadata
                                 })
 
-                    rag_retrieval_time_ms = (time.time() - rag_start) * 1000
+                    rag_retrieval_time_ms = (time.perf_counter() - rag_start) * 1000
                     self.stats['requests_rag'] += 1
                     self.logger.info(
                         f"[Phase 3] RAG retrieval: {len(rag_context)} docs in {rag_retrieval_time_ms:.1f}ms"
@@ -724,7 +726,7 @@ class TinyBERTOrchestrator:
                 self.state_machine.transition(WorkflowState.EXECUTE)
                 self._publish_state_change(WorkflowState.EXECUTE, correlation_id)
 
-                exec_start = time.time()
+                exec_start = time.perf_counter()
                 try:
                     model, tokenizer = self.domain_models[domain]
 
@@ -752,7 +754,7 @@ class TinyBERTOrchestrator:
                     elif len(response_text) > len(prompt):
                         response_text = response_text[len(prompt):].strip()
 
-                    execution_time_ms = (time.time() - exec_start) * 1000
+                    execution_time_ms = (time.perf_counter() - exec_start) * 1000
                     response_source = "domain_model"
                     self.logger.info(
                         f"[Phase 3] Ollama execution: {len(response_text)} chars in {execution_time_ms:.1f}ms"
@@ -766,7 +768,7 @@ class TinyBERTOrchestrator:
                         rag_context=rag_context,
                         error_hint=str(e),
                     )
-                    execution_time_ms = (time.time() - exec_start) * 1000
+                    execution_time_ms = (time.perf_counter() - exec_start) * 1000
                     response_source = "fallback_after_model_error"
             else:
                 # Phase 2: No model configured, routing only
@@ -776,13 +778,13 @@ class TinyBERTOrchestrator:
                 self.state_machine.transition(WorkflowState.EXECUTE)
                 self._publish_state_change(WorkflowState.EXECUTE, correlation_id)
 
-                exec_start = time.time()
+                exec_start = time.perf_counter()
                 response_text = self._build_fallback_response(
                     query=query,
                     domain=domain,
                     rag_context=rag_context,
                 )
-                execution_time_ms = (time.time() - exec_start) * 1000
+                execution_time_ms = (time.perf_counter() - exec_start) * 1000
                 response_source = "fallback_no_model"
                 self.logger.info(
                     "[Phase 2] No model configured for domain '%s' - using fallback response",
@@ -831,7 +833,7 @@ class TinyBERTOrchestrator:
             self._publish_state_change(WorkflowState.RETURN, correlation_id)
 
             # Calculate latency
-            latency_ms = (time.time() - start_time) * 1000
+            latency_ms = (time.perf_counter() - start_time) * 1000
 
             # Update statistics
             self.stats['requests_total'] += 1
@@ -848,6 +850,7 @@ class TinyBERTOrchestrator:
                 'metadata': {
                     'domain': domain,
                     'confidence': confidence,
+                    'router': self.router.backend,
                     'latency_ms': latency_ms,
                     'correlation_id': correlation_id,
                     'state_history': [s.value for s in self.state_machine.get_state_history()],
@@ -924,7 +927,7 @@ class TinyBERTOrchestrator:
                 'message': str(e),
                 'metadata': {
                     'correlation_id': correlation_id,
-                    'latency_ms': (time.time() - start_time) * 1000
+                    'latency_ms': (time.perf_counter() - start_time) * 1000
                 }
             }
 
@@ -977,6 +980,7 @@ class TinyBERTOrchestrator:
             'metadata': {
                 'domain': domain,
                 'confidence': confidence,
+                'router': self.router.backend,
                 'threshold': self.config.get('orchestrator', {}).get('confidence_threshold', 0.85),
                 'correlation_id': correlation_id,
                 'requires_human_review': True,
@@ -1070,7 +1074,7 @@ class TinyBERTOrchestrator:
                     'message': f'Reasoning failed: {reasoning_result.error}',
                     'metadata': {
                         'correlation_id': correlation_id,
-                        'latency_ms': (time.time() - start_time) * 1000,
+                        'latency_ms': (time.perf_counter() - start_time) * 1000,
                         'reasoning_error': reasoning_result.error
                     }
                 }
@@ -1120,7 +1124,7 @@ class TinyBERTOrchestrator:
             )
 
             if not pre_validation.valid:
-                latency_ms = (time.time() - start_time) * 1000
+                latency_ms = (time.perf_counter() - start_time) * 1000
                 self.stats['requests_total'] += 1
                 self.stats['requests_failed'] += 1
                 self.stats['requests_rejected'] += 1
@@ -1169,7 +1173,7 @@ class TinyBERTOrchestrator:
                                 'message': f'Task {task.task_id} dependency {dep_id} not satisfied',
                                 'metadata': {
                                     'correlation_id': correlation_id,
-                                    'latency_ms': (time.time() - start_time) * 1000
+                                    'latency_ms': (time.perf_counter() - start_time) * 1000
                                 }
                             }
 
@@ -1188,6 +1192,7 @@ class TinyBERTOrchestrator:
                     'description': task.description,
                     'domain': domain,
                     'confidence': confidence,
+                    'router': self.router.backend,
                     'query': task.query,
                     'tools_used': task.tools_needed,
                     'status': 'completed'
@@ -1228,7 +1233,7 @@ class TinyBERTOrchestrator:
             self._publish_state_change(WorkflowState.RETURN, correlation_id)
 
             # Calculate latency
-            latency_ms = (time.time() - start_time) * 1000
+            latency_ms = (time.perf_counter() - start_time) * 1000
 
             # Update statistics
             self.stats['requests_total'] += 1
@@ -1310,7 +1315,7 @@ class TinyBERTOrchestrator:
                 'message': str(e),
                 'metadata': {
                     'correlation_id': correlation_id,
-                    'latency_ms': (time.time() - start_time) * 1000,
+                    'latency_ms': (time.perf_counter() - start_time) * 1000,
                     'reasoning_used': True,
                     'state_history': [s.value for s in self.state_machine.get_state_history()]
                 }

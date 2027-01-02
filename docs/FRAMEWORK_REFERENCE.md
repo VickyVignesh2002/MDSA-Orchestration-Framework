@@ -1,5 +1,7 @@
 # MDSA Framework - Complete Reference
 
+> **Note:** parts of this guide describe classes that are not in the current release. If an import fails, check the source in [mdsa/](../mdsa/). A rewrite is planned.
+
 **Multi-Domain Specialized Agentic Orchestration Framework**
 **Version**: 1.0.0
 **Date**: 2025-12-06
@@ -29,7 +31,7 @@
 
 ### What is MDSA?
 
-MDSA (Multi-Domain Specialized Agentic Orchestration) is a production-ready orchestration framework for deploying multiple specialized language models across different domains. It intelligently routes user queries to the most appropriate domain and model, enabling efficient, accurate responses.
+MDSA (Multi-Domain Specialized Agentic Orchestration) is a research-preview orchestration framework for deploying multiple specialized language models across different domains. It intelligently routes user queries to the most appropriate domain and model, enabling efficient, accurate responses.
 
 ### Key Features
 
@@ -1293,7 +1295,7 @@ print(f"Dashboard: {html_file}")
 
 ### Performance
 
-1. **Use GPU** when available (5-10x faster)
+1. **Use GPU** when available
 2. **Enable quantization** (INT8 or INT4)
 3. **Set max_models=3** for optimal memory usage
 4. **Use async execution** for batches
