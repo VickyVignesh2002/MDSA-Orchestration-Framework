@@ -51,7 +51,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.requests import HTTPConnection, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uvicorn
 
 # Add project root to path (mdsa/ui/dashboard/app.py -> project_root)
@@ -253,7 +253,7 @@ class RagQueryRequest(BaseModel):
     """Knowledge-base search. Sent as a body so query text stays out of URLs and access logs."""
     query: str
     domain_id: str = "general"
-    top_k: int = 5
+    top_k: int = Field(default=5, ge=1, le=20)
     search_local: bool = True
     search_global: bool = True
 
@@ -307,18 +307,23 @@ def require_admin_access(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Privileged role required")
 
 
-def require_service_access(request: Request) -> None:
-    """
-    Dependency: require a login session or the key in MDSA_SERVICE_KEY.
-
-    Lets registered applications report requests and search the knowledge base
-    by sending the key in the X-MDSA-Service-Key header.
-    """
+def _has_service_key(request: Request) -> bool:
+    """Return True when a registered application sent the key in MDSA_SERVICE_KEY."""
     expected = os.getenv("MDSA_SERVICE_KEY", "")
     provided = request.headers.get("X-MDSA-Service-Key", "")
-    if expected and hmac.compare_digest(provided.encode(), expected.encode()):
-        return
-    require_api_access(request)
+    return bool(expected) and hmac.compare_digest(provided.encode(), expected.encode())
+
+
+def require_service_access(request: Request) -> None:
+    """Dependency: require the service key or any login session."""
+    if not _has_service_key(request):
+        require_api_access(request)
+
+
+def require_document_access(request: Request) -> None:
+    """Dependency: require the service key or an admin, as results contain document text."""
+    if not _has_service_key(request):
+        require_admin_access(request)
 
 
 def require_auth_db(redirect_to_login: bool = True):
@@ -2011,7 +2016,7 @@ async def get_rag_stats():
 # CENTRALIZED RAG API ENDPOINTS (Platform-Agnostic)
 # ============================================================================
 
-@app.post("/api/rag/query", dependencies=[Depends(require_service_access)])
+@app.post("/api/rag/query", dependencies=[Depends(require_document_access)])
 @query_rate_limit()
 async def query_rag(rag_request: RagQueryRequest):
     """

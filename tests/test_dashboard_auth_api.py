@@ -160,6 +160,8 @@ def test_other_users_queries_need_an_admin(monkeypatch, tmp_path):
         headers = {"Authorization": "Bearer any"}
         assert client.get("/api/requests", headers=headers).status_code == 403
         assert client.get("/api/rag/documents/all", headers=headers).status_code == 403
+        search = client.post("/api/rag/query", json={"query": "x"}, headers=headers)
+        assert search.status_code == 403
         assert client.get("/api/metrics", headers=headers).status_code == 200
 
 
@@ -181,5 +183,8 @@ def test_rag_search_takes_its_query_from_the_body(monkeypatch, tmp_path):
     key = {"X-MDSA-Service-Key": "service-key-for-tests"}
     with TestClient(dashboard_app.app) as client:
         assert client.post("/api/rag/query?query=secret", headers=key).status_code == 422
+        for top_k in (0, 21):
+            body = {"query": "x", "top_k": top_k}
+            assert client.post("/api/rag/query", json=body, headers=key).status_code == 422
         found = client.post("/api/rag/query", json={"query": "x", "domain_id": "d"}, headers=key)
         assert found.status_code in (200, 503)
