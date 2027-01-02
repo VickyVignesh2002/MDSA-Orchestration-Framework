@@ -2,15 +2,14 @@
 
 ## Overview
 
-This medical chatbot demonstrates the capabilities of the MDSA (Multi-Domain Specialized Agentic Orchestration) framework in a real-world healthcare scenario. It showcases domain-based routing, RAG-enhanced responses, and performance optimizations that make MDSA ideal for production medical applications.
+This medical chatbot demonstrates the capabilities of the MDSA (Multi-Domain Specialized Agentic Orchestration) framework in a real-world healthcare scenario. It showcases domain-based routing, RAG-enhanced responses, and caching. It is a demonstration, not a clinical product.
 
 **Key Highlights:**
-- 94.3% domain classification accuracy
-- 38-43ms routing latency with caching
-- 200x response speedup on FAQ queries
+- Domain classification across five medical domains
+- Response caching for repeated queries
 - Dual RAG system (global + domain-specific knowledge)
 - Real-time dashboard monitoring integration
-- Zero-cost local deployment with Ollama
+- Local deployment with Ollama
 
 ---
 
@@ -24,8 +23,8 @@ User Query
 [Gradio UI] (Port 7860)
     ↓
 [MedicalChatbot Class]
-    ├── Response Cache (MD5-based, 200x speedup)
-    ├── MDSA TinyBERTOrchestrator (38ms routing)
+    ├── Response Cache (MD5-based)
+    ├── MDSA TinyBERTOrchestrator (routing)
     │   ├── Domain Router (TinyBERT 67M params)
     │   ├── Domain Agents (5 medical specialties)
     │   └── Dual RAG System
@@ -44,12 +43,12 @@ Response with RAG Context
 |-----------|-----------|---------|
 | **UI Framework** | Gradio 4.x | Web interface (port 7860) |
 | **Orchestration** | MDSA Framework | Domain routing & agent coordination |
-| **Routing** | TinyBERT (67M params) | Fast domain classification (38ms) |
-| **LLM Backend** | Ollama (deepseek-v3.1) | Local inference (zero cost) |
+| **Routing** | TinyBERT (67M params) | Domain classification |
+| **LLM Backend** | Ollama (deepseek-v3.1) | Local inference |
 | **RAG Database** | ChromaDB | Vector storage for documents |
 | **Embeddings** | all-MiniLM-L6-v2 | 384-dim sentence embeddings |
 | **Monitoring** | FastAPI Dashboard | Real-time analytics (port 9000) |
-| **Caching** | In-memory dict | FIFO cache (100 entries, 200x speedup) |
+| **Caching** | In-memory dict | FIFO cache (100 entries) |
 
 ### MDSA Integration
 
@@ -74,7 +73,7 @@ The chatbot integrates with MDSA framework through:
 
 ## Features Demonstrated
 
-### 1. Multi-Domain Routing (94.3% Accuracy)
+### 1. Multi-Domain Routing
 
 The chatbot handles 5 specialized medical domains:
 
@@ -86,15 +85,11 @@ The chatbot handles 5 specialized medical domains:
 | **Medication Information** | Drug interactions, dosages, side effects | "Side effects of metformin?" |
 | **Patient Education** | Health tips, lifestyle advice | "How to manage hypertension?" |
 
-**Classification Performance:**
-- Accuracy: 94.3% (vs 89.1% LangChain)
-- Latency: 38-43ms with cache, 125-310ms without
-- Confidence scores: 0.85-0.98 for clear queries
+Routing accuracy for these five domains has not been measured. Results for a related four-domain medical set are in [benchmarks/README.md](../../benchmarks/README.md).
 
-### 2. Dual RAG System (87.3% Precision@3)
+### 2. Dual RAG System
 
 **Global Knowledge Base:**
-- **Size**: 10,000+ medical documents
 - **Sources**: Medical textbooks, clinical guidelines, research papers
 - **Use Case**: General medical knowledge, cross-domain queries
 - **Indexing**: Automatic on startup
@@ -113,12 +108,9 @@ local_docs = local_rag.retrieve(query, top_k=2, domain=selected_domain)
 context = global_docs + local_docs  # 5 total documents
 ```
 
-**Performance:**
-- Retrieval time: 150-300ms
-- Precision@3: 87.3%
-- Recall@5: 91.2%
+Retrieval quality has not been measured.
 
-### 3. Response Caching (200x Speedup)
+### 3. Response Caching
 
 The chatbot implements intelligent response caching:
 
@@ -147,18 +139,7 @@ def chat(self, message, history):
         del self.response_cache[oldest_key]
 ```
 
-**Performance Impact:**
-
-| Scenario | First Query | Cached Query | Speedup |
-|----------|-------------|--------------|---------|
-| Simple FAQ | 585ms | <10ms | 58x |
-| Complex with RAG | 1,243ms | <10ms | 124x |
-| Multi-step reasoning | 2,141ms | <10ms | 214x |
-
-**Cache Statistics:**
-- Hit rate: 60-80% (FAQ scenarios)
-- Memory: ~50MB (100 cached responses)
-- Eviction policy: FIFO
+The cache holds 100 responses by default and evicts the oldest first.
 
 ### 4. Dashboard Integration (Real-Time)
 
@@ -205,7 +186,7 @@ def _track_to_dashboard(self, request_data: Dict):
 **System Requirements:**
 - Python 3.9+ (Python 3.10+ recommended)
 - 8GB+ RAM (16GB recommended for Phi-2)
-- 4-core CPU (or GPU for 5-10x speedup)
+- 4-core CPU (GPU recommended)
 - 10GB free disk space
 
 **Software Dependencies:**
@@ -426,21 +407,9 @@ The chatbot supports special commands:
 
 ---
 
-## Performance Benchmarks
+## Performance
 
-### Latency Analysis
-
-**End-to-end latency breakdown:**
-
-| Phase | Time (ms) | % of Total |
-|-------|-----------|------------|
-| UI → Backend | 5-10 | 1% |
-| Domain classification | 38-43 | 6% |
-| RAG retrieval | 150-300 | 35% |
-| LLM inference | 300-1500 | 58% |
-| Response formatting | 5-10 | 1% |
-| **Total (first query)** | **625ms** | **100%** |
-| **Total (cached)** | **<10ms** | **98.4% faster** |
+End-to-end latency has not been benchmarked. Most of it is LLM inference, so it depends on the model and hardware.
 
 ### Optimization Tips
 
@@ -452,26 +421,24 @@ pip install torch torchvision torchaudio --index-url https://download.pytorch.or
 # Verify GPU
 python -c "import torch; print(torch.cuda.is_available())"
 ```
-**Speedup:** 5-10x faster inference
 
 **2. Adjust cache size:**
 ```python
 # In app code
 self.MAX_CACHE_SIZE = 200  # Default: 100
 ```
-**Impact:** Higher hit rate (+10-15%) but more memory (+50MB)
+**Impact:** More repeated queries served from cache, at the cost of memory
 
 **3. Reduce RAG retrieval:**
 ```python
 # In RAG config
 top_k = 3  # Default: 5
 ```
-**Speedup:** 30-40% faster RAG retrieval
 
 **4. Use smaller models:**
 ```bash
 # Instead of deepseek-v3.1
-ollama pull llama2:7b  # 50% faster, 30% lower quality
+ollama pull llama2:7b
 ```
 
 ---
@@ -676,7 +643,7 @@ docker run -p 7860:7860 -e OLLAMA_BASE_URL=http://host.docker.internal:11434 med
 
 **Backup:**
 - ✓ Knowledge base backups (daily)
-- ✓ Conversation logs (optional, HIPAA-compliant storage)
+- ✓ Conversation logs (optional; they may contain health data, so encrypt them and restrict access)
 - ✓ Model cache backups
 
 ---
@@ -707,23 +674,9 @@ docker run -p 7860:7860 -e OLLAMA_BASE_URL=http://host.docker.internal:11434 med
 - SOAP note templates
 - Lab order recommendations
 
-### Accuracy Metrics
+### Accuracy
 
-**Domain Classification:**
-- Overall accuracy: 94.3%
-- Precision: 96.1%
-- Recall: 92.8%
-- F1-score: 94.4%
-
-**RAG Retrieval:**
-- Precision@3: 87.3%
-- Recall@5: 91.2%
-- NDCG@5: 0.89
-
-**Response Quality:**
-- Relevance: 91.2% (human eval)
-- Completeness: 88.7%
-- Accuracy: 93.5% (vs medical references)
+Classification, retrieval and response quality have not been evaluated for this example.
 
 ---
 
@@ -740,9 +693,8 @@ docker run -p 7860:7860 -e OLLAMA_BASE_URL=http://host.docker.internal:11434 med
 - Rare conditions may have sparse coverage
 
 **3. Response Latency**
-- First query: 600-2000ms (not instant)
 - Cold start: 5-10s (model loading)
-- GPU recommended for <500ms responses
+- A GPU is recommended
 
 **4. Legal/Regulatory**
 - **NOT FDA-approved** for clinical use
@@ -763,7 +715,6 @@ docker run -p 7860:7860 -e OLLAMA_BASE_URL=http://host.docker.internal:11434 med
 1. **Streaming Responses** (Q1 2026)
    - Real-time token streaming
    - Better perceived performance
-   - 50% faster UX
 
 2. **Multi-modal Support** (Q2 2026)
    - Image input (X-rays, lab results)
@@ -802,7 +753,7 @@ If you use this chatbot in research, please cite:
   title={Medical Chatbot: MDSA Framework Example Application},
   author={MDSA Team},
   year={2025},
-  url={https://github.com/your-org/mdsa-framework/tree/main/examples/medical_chatbot},
+  url={https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/tree/main/examples/medical_chatbot},
   note={Example application demonstrating MDSA framework capabilities}
 }
 ```
@@ -814,8 +765,8 @@ If you use this chatbot in research, please cite:
 ### Getting Help
 
 - **Documentation**: [MDSA Framework Docs](../../docs/)
-- **Issues**: [GitHub Issues](https://github.com/your-org/mdsa-framework/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/your-org/mdsa-framework/discussions)
+- **Issues**: [GitHub Issues](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/discussions)
 - **Example Issues**: Tag with `example:medical-chatbot`
 
 ### Contributing
@@ -854,5 +805,4 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for guidelines.
 
 **Version:** 1.0.0
 **Last Updated:** December 25, 2025
-**Status:** Production Ready
 **Maintained By:** MDSA Team

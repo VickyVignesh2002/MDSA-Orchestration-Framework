@@ -28,8 +28,8 @@ This FAQ addresses common questions about the MDSA (Multi-Domain Specialized Age
 MDSA (Multi-Domain Specialized Agentic Orchestration) is a high-performance framework for building AI applications that intelligently route queries to domain-specific models. It combines small language models (SLMs) for fast classification with specialized knowledge bases and models for accurate, domain-specific responses.
 
 **Key Features**:
-- 94.3% routing accuracy with TinyBERT (67M parameters)
-- 200x speedup via response caching
+- Routing with TinyBERT (67M parameters) or keywords
+- Response caching
 - Dual RAG system (global + local knowledge bases)
 - Zero-cost local deployment with Ollama
 - Real-time monitoring dashboard
@@ -41,7 +41,7 @@ MDSA is ideal for:
 - **Developers** building multi-domain chatbots or AI assistants
 - **Enterprises** needing domain-specific AI with data privacy (local deployment)
 - **Researchers** exploring efficient multi-agent orchestration
-- **Startups** wanting zero-cost AI deployment with production-ready features
+- **Small teams** that want to run models locally
 - **Anyone** building AI applications that need to handle multiple specialized topics
 
 ### How is MDSA different from LangChain/AutoGen/CrewAI?
@@ -65,16 +65,11 @@ MDSA is ideal for:
 - Role-based agent coordination
 - Task delegation workflows
 
-**Performance Comparison**:
-- MDSA: 625ms latency, 910MB memory, 94.3% accuracy
-- LangChain: 1,850ms latency, 2,300MB memory, 89.1% accuracy
-- AutoGen: 2,100ms latency, 3,500MB memory, 91.7% accuracy
-
-See [docs/COMPARISON.md](COMPARISON.md) for detailed comparison.
+MDSA has not been benchmarked against these frameworks. Routing results for MDSA itself are in [benchmarks/README.md](../benchmarks/README.md).
 
 ### Is MDSA production-ready?
 
-Yes! MDSA v1.0.0 includes:
+Not yet: treat it as a research preview. It has not been load-tested or independently security-reviewed. It includes:
 
 - ✅ Comprehensive error handling
 - ✅ Request tracking and monitoring
@@ -109,25 +104,7 @@ MDSA is currently used in production for medical information chatbots and other 
 
 ### Can I use MDSA with cloud APIs?
 
-Yes! MDSA supports both local and cloud models:
-
-**Supported Cloud Providers**:
-- OpenAI (GPT-3.5, GPT-4, GPT-4o)
-- Anthropic (Claude 3, Claude 3.5)
-- Google (Gemini Pro)
-- Cohere
-- Any OpenAI-compatible API
-
-Configure cloud models in your domain settings:
-
-```python
-domain = {
-    "name": "research",
-    "model": "openai:gpt-4",
-    "api_key": "your-api-key",  # or from environment
-    "kb_path": "knowledge_base/research/"
-}
-```
+Only through Ollama, including the cloud-hosted models that Ollama offers. There is no adapter for the OpenAI, Anthropic, Google or Cohere APIs yet.
 
 ---
 
@@ -139,8 +116,8 @@ domain = {
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/your-org/mdsa-framework.git
-cd mdsa-framework
+git clone https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework.git
+cd MDSA-Orchestration-Framework
 
 # 2. Install MDSA
 pip install -e .
@@ -161,14 +138,11 @@ See [docs/SETUP_GUIDE.md](SETUP_GUIDE.md) for detailed instructions.
 
 No, GPU is optional. MDSA works well on CPU-only systems:
 
-- **TinyBERT router**: Runs fast on CPU (25-61ms)
-- **Ollama models**: CPU inference supported (500-1500ms)
-- **RAG embeddings**: CPU-friendly (30ms per query)
+- **TinyBERT router**: runs on CPU
+- **Ollama models**: CPU inference is supported but slow for larger models
+- **RAG embeddings**: run on CPU
 
-**With GPU**, you'll see faster inference:
-- Ollama models: 2-3x faster
-- Embedding generation: 2x faster
-- Overall latency: 30-40% reduction
+A GPU mainly speeds up model inference and embedding generation.
 
 ### What models can I use with MDSA?
 
@@ -180,16 +154,7 @@ No, GPU is optional. MDSA works well on CPU-only systems:
 - Gemma
 - Qwen
 
-**Cloud Models**:
-- OpenAI: GPT-3.5, GPT-4, GPT-4o
-- Anthropic: Claude 3, Claude 3.5
-- Google: Gemini Pro
-- Any OpenAI-compatible API
-
-**Recommended Models**:
-- **Fast response**: Llama 3.1 8B, Deepseek v3.1
-- **Best quality**: GPT-4, Claude 3.5, Deepseek v3.1
-- **Balanced**: Mistral 7B, Llama 3.1 8B
+Ollama's own cloud-hosted models also work. See [Can I use MDSA with cloud APIs?](#can-i-use-mdsa-with-cloud-apis)
 
 ### How do I add a new domain?
 
@@ -214,23 +179,7 @@ See [docs/USER_GUIDE.md#3-creating-domains](USER_GUIDE.md#3-creating-domains) fo
 
 ### Can I use MDSA without Ollama?
 
-Yes, if you only use cloud APIs:
-
-1. Configure all domains with cloud models:
-```yaml
-domains:
-  - name: research
-    model: openai:gpt-4
-    api_key: ${OPENAI_API_KEY}
-```
-
-2. Skip Ollama installation
-
-However, **we recommend Ollama** for:
-- Zero-cost deployment
-- Data privacy (no data sent to cloud)
-- Faster response times (no network latency)
-- Offline capability
+Yes, for routing. MDSA still classifies, validates and audits requests, but domains without a model do not generate a response.
 
 ---
 
@@ -311,8 +260,7 @@ performance:
 **Cache behavior**:
 - Caches based on MD5 hash of query text
 - FIFO eviction when cache is full
-- 200x speedup on cache hits (<10ms vs 625ms)
-- 60-80% hit rate in FAQ scenarios
+- A repeated query returns the stored response without running the model
 
 ### How do I configure the dashboard?
 
@@ -360,27 +308,19 @@ embeddings:
 
 ### Why is the first query slow?
 
-First query latency (500-700ms) includes:
-1. **Model loading** - One-time model initialization
-2. **Domain embedding cache** - Computing domain embeddings
-3. **No cache hit** - Must run full pipeline
+The first query includes:
+1. **Model loading** - one-time initialization, plus a download of about 290 MB the first time TinyBERT is used
+2. **Domain embeddings** - computed once, then cached
+3. **No cache hit** - the full pipeline runs
 
-**Subsequent queries are faster** because:
-- Models already loaded in memory
-- Domain embeddings cached
-- Response cache may hit (200x speedup)
-
-**Typical latency breakdown**:
-- First query: 625ms
-- Second query (cache miss): 350ms (faster domain classification)
-- Third query (cache hit): <10ms (200x speedup)
+Later queries reuse the loaded models and the domain embeddings, and exact repeats can be served from the response cache.
 
 ### How can I improve performance?
 
 **1. Enable domain embedding cache** (default):
 ```yaml
 performance:
-  cache_domain_embeddings: true  # 80% faster classification
+  cache_domain_embeddings: true
 ```
 
 **2. Enable response cache**:
@@ -416,17 +356,9 @@ reasoning:
 
 ### What's the difference between cached and uncached queries?
 
-**Uncached Query (625ms)**:
-1. Domain classification: 25-61ms
-2. RAG retrieval: ~60ms
-3. Model inference: 500-1500ms
-4. Total: ~625ms average
+**Uncached query**: domain classification, then RAG retrieval, then model inference. Inference usually takes most of the time.
 
-**Cached Query (<10ms)**:
-1. Query hash lookup: <1ms
-2. Cache retrieval: <1ms
-3. Response return: <10ms
-4. Total: **200x faster**
+**Cached query**: a hash lookup that returns the stored response.
 
 Cache works best for:
 - FAQ-style queries
@@ -440,20 +372,7 @@ Cache doesn't help for:
 
 ### How much memory does MDSA use?
 
-**Without Phi-2 reasoner**: ~910MB
-- TinyBERT router: 260MB
-- Ollama model (8B): 500MB
-- ChromaDB + embeddings: 100MB
-- Framework overhead: 50MB
-
-**With Phi-2 reasoner**: ~5,910MB
-- Add Phi-2 model: 5,000MB
-- Total: 5,910MB
-
-**Comparison**:
-- MDSA: 910MB (60% less than LangChain)
-- LangChain: 2,300MB
-- AutoGen: 3,500MB
+It depends mostly on the models you load. The TinyBERT router has 67M parameters (about 270 MB of weights); the optional Phi-2 reasoner has 2.7B parameters and needs several GB. Models served by Ollama use memory in the Ollama process.
 
 **Reduce memory usage**:
 1. Use smaller models (7B instead of 70B)
@@ -825,9 +744,7 @@ routing:
 **Use MDSA if you**:
 - Need multi-domain specialization
 - Want zero-cost local deployment
-- Prioritize performance (2.4x faster than LangChain)
 - Need built-in monitoring dashboard
-- Want lower memory usage (60% less)
 
 **Use LangChain if you**:
 - Need extensive third-party integrations
@@ -842,7 +759,6 @@ You can use LangChain tools within MDSA domains via tool integration.
 
 **Use MDSA if you**:
 - Need domain-specific routing
-- Want faster performance
 - Prioritize single-user applications
 - Need RAG integration
 
@@ -856,9 +772,7 @@ You can use LangChain tools within MDSA domains via tool integration.
 
 **Use MDSA if you**:
 - Need domain classification
-- Want performance optimization
 - Prioritize specialized knowledge bases
-- Need production-ready deployment
 
 **Use CrewAI if you**:
 - Need task delegation workflows
@@ -895,7 +809,7 @@ mdsa.register_domain("custom", agent=domain_agent)
 1. **Fork repository**:
 ```bash
 git clone https://github.com/your-username/mdsa-framework.git
-cd mdsa-framework
+cd MDSA-Orchestration-Framework
 ```
 
 2. **Create development environment**:
@@ -1080,12 +994,12 @@ See [docs/getting-started/first-application.md](getting-started/first-applicatio
 - **Setup Guide**: [docs/SETUP_GUIDE.md](SETUP_GUIDE.md)
 - **User Guide**: [docs/USER_GUIDE.md](USER_GUIDE.md)
 - **Developer Guide**: [docs/DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)
-- **GitHub Issues**: https://github.com/your-org/mdsa-framework/issues
-- **GitHub Discussions**: https://github.com/your-org/mdsa-framework/discussions
+- **GitHub Issues**: https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues
+- **GitHub Discussions**: https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/discussions
 
 ### How do I report bugs?
 
-1. Check [existing issues](https://github.com/your-org/mdsa-framework/issues)
+1. Check [existing issues](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
 2. Create new issue with:
    - MDSA version (`mdsa --version`)
    - Operating system
@@ -1096,7 +1010,7 @@ See [docs/getting-started/first-application.md](getting-started/first-applicatio
 
 ### How do I request features?
 
-1. Search [existing feature requests](https://github.com/your-org/mdsa-framework/issues?q=is%3Aissue+label%3Aenhancement)
+1. Search [existing feature requests](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues?q=is%3Aissue+label%3Aenhancement)
 2. Create new issue with `enhancement` label
 3. Describe:
    - Use case and motivation

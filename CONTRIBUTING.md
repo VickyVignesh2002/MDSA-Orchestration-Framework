@@ -118,7 +118,7 @@ python scripts/manual_dashboard_check.py
 python mdsa/ui/dashboard/app.py
 
 # In another terminal, start the chatbot
-python chatbot_app/medical_app/enhanced_medical_chatbot_fixed.py
+python examples/medical_chatbot/app/enhanced_medical_chatbot_fixed.py
 ```
 
 ---

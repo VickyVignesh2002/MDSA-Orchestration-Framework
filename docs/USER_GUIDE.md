@@ -1,5 +1,7 @@
 # MDSA Framework - Comprehensive User Guide
 
+> **Note:** parts of this guide describe classes that are not in the current release. If an import fails, check the source in [mdsa/](../mdsa/). A rewrite is planned.
+
 ## Table of Contents
 1. [Installation](#installation)
 2. [Quick Start](#quick-start)
@@ -677,56 +679,15 @@ result = tools.execute_tool('search_database', 'customer orders')
 
 ## 9. MCP Integration
 
-### What is MCP?
-
-MCP (Model Context Protocol) allows external tools and data sources to be accessed by LLMs.
-
-### Setting Up MCP Server
+MDSA keeps a registry of Model Context Protocol (MCP) endpoints and checks whether
+they respond. It does not list or call MCP tools yet.
 
 ```python
-# Install MCP dependencies
-# pip install mcp
+from mdsa import MDSA
 
-from mdsa.integrations import MCPServer
-
-# Create MCP server
-mcp = MCPServer(port=8080)
-
-# Register resources
-mcp.register_resource(
-    name="company_data",
-    uri="db://company/sales",
-    description="Sales data"
-)
-
-# Start server
-mcp.start()
-```
-
-### Using MCP in Agents
-
-```python
-from mdsa.integrations import MCPClient
-
-# Create MCP client
-mcp_client = MCPClient(server_url="http://localhost:8080")
-
-# Agent with MCP access
-class MCPAgent(Agent):
-    def __init__(self, domain_config):
-        super().__init__(domain_config)
-        self.mcp = MCPClient()
-
-    def chat_with_data(self, message: str) -> str:
-        """Chat with access to MCP resources."""
-        # Fetch relevant data from MCP
-        if "sales" in message.lower():
-            data = self.mcp.fetch_resource("company_data")
-            context = f"Sales Data: {data}\n\nUser Query: {message}"
-        else:
-            context = message
-
-        return self.chat(context)
+mdsa = MDSA()
+mdsa.register_mcp_connector("sales-data", endpoint="http://localhost:8080")
+print(mdsa.get_mcp_health())
 ```
 
 ---

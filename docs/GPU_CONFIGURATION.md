@@ -21,15 +21,7 @@ Complete guide to configuring GPU acceleration for Ollama models in MDSA Framewo
 
 ## Overview
 
-GPU acceleration significantly improves inference speed for Ollama models:
-
-| Hardware | Model Size | Speed Improvement | Typical Latency |
-|----------|-----------|-------------------|-----------------|
-| **CPU Only** | 1B params | Baseline | 2-5 seconds |
-| **CPU Only** | 3B params | Baseline | 5-15 seconds |
-| **GPU (6GB VRAM)** | 1B params | 5-10x faster | 200-500ms |
-| **GPU (6GB VRAM)** | 3B params | 5-10x faster | 500-1500ms |
-| **GPU (12GB+ VRAM)** | 8B params | 10-20x faster | 1-3 seconds |
+A GPU speeds up inference for Ollama models. By how much depends on the model, its quantization and the GPU, and has not been benchmarked for MDSA.
 
 **Key Benefits**:
 - Lower latency (milliseconds instead of seconds)

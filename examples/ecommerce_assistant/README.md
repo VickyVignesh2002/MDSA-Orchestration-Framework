@@ -13,15 +13,11 @@ This example shows how to use MDSA for e-commerce customer service with four spe
 
 ## Benchmark Results
 
-**Routing Accuracy**: 47.7% (HIGH semantic overlap)
-**Median Latency**: 12.79ms
-**Status**: ✅ Production-ready
-
-E-commerce domains share significant conceptual overlap (products, transactions, customer interactions), resulting in moderate accuracy. This is expected and the framework correctly routes queries despite overlap.
+With these four domains plus the default `general` domain, keyword routing picked the right domain for 64% of 160 labelled queries and TinyBERT for 26%. Set `MDSA_DISABLE_TINYBERT=1` to use keyword routing. See [benchmarks/README.md](../../benchmarks/README.md) for the method and limits.
 
 ## Quick Start
 
-###1. Install Dependencies
+### 1. Install Dependencies
 
 ```bash
 pip install -e ../../  # Install MDSA framework
@@ -159,21 +155,6 @@ knowledge_base/
         └── support_guides.txt
 ```
 
-## Performance Characteristics
-
-| Metric | Value | Notes |
-|--------|-------|-------|
-| Routing Accuracy | 47.7% | HIGH semantic overlap expected |
-| Median Latency | 12.79ms | Tier 1 router (TinyBERT) |
-| RAG Retrieval | ~35ms | Context-aware responses |
-| Total Response | ~1.2s | Including model generation |
-
-**Why 47.7% accuracy?**
-E-commerce domains share concepts heavily:
-- "Track my order" could be order_management OR customer_service
-- "Product price" could be product_catalog OR shopping_cart
-- This is a domain characteristic, NOT a framework limitation
-
 ## Customization
 
 ### Add New Domain
@@ -232,35 +213,21 @@ async def chat(query: str):
 
 See `workflows/ecommerce_assistant.py` for a complete interactive chatbot.
 
-## Comparison to Medical Domain
-
-| Aspect | E-commerce | Medical | Analysis |
-|--------|-----------|---------|----------|
-| Accuracy | 47.7% | 60.9% | Both HIGH overlap |
-| Latency | 12.79ms | 13ms | Consistent |
-| Domains | 4 | 4 | Same complexity |
-| Framework | ✅ Same | ✅ Same | Domain-agnostic |
-
-**Conclusion**: MDSA works identically for e-commerce as it does for healthcare, validating domain-agnostic design.
-
 ## Next Steps
 
-1. ✅ Run benchmark: `cd ../../tests/performance && python benchmark_accuracy_ecommerce.py`
-2. ✅ Populate knowledge base with your product data
-3. ✅ Customize domains for your use case
-4. ✅ Deploy as web service or chatbot
-5. ✅ Monitor and optimize based on your metrics
+1. Run the benchmark from the repository root: `python benchmarks/run.py --datasets ecommerce`
+2. Populate knowledge base with your product data
+3. Customize domains for your use case
+4. Deploy as web service or chatbot
+5. Monitor and optimize based on your metrics
 
 ## Support
 
 - [MDSA Documentation](../../README.md)
-- [Benchmark Results](../../tests/performance/BENCHMARK_TESTING_GUIDE.md)
-- [Domain Creation Guide](../../docs/DOMAIN_CREATION_GUIDE.md)
+- [Benchmark Results](../../benchmarks/README.md)
 - [Issue Tracker](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
 
 ---
 
-**Framework**: MDSA v1.0.0
 **Industry**: E-commerce
-**Status**: Production-ready
 **License**: Apache 2.0

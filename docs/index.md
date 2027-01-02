@@ -1,7 +1,7 @@
 # MDSA Framework Documentation Hub
 
-**Version**: 1.0.0
-**Last Updated**: December 2025
+**Version**: 2.1.1
+**Last Updated**: January 2027
 
 Welcome to the MDSA (Multi-Domain Specialized Agentic Orchestration) Framework documentation. This guide will help you navigate our comprehensive documentation to find exactly what you need.
 
@@ -16,7 +16,7 @@ Welcome to the MDSA (Multi-Domain Specialized Agentic Orchestration) Framework d
 3. **[Architecture Overview](ARCHITECTURE.md)** - Understand how MDSA works under the hood
 
 **Want to try a working example?**
-- **[Medical Chatbot Example](../examples/medical_chatbot/README.md)** - Production-ready medical information chatbot
+- **[Medical Chatbot Example](../examples/medical_chatbot/README.md)** - Example medical information chatbot
 - **[Medical Chatbot Quick Start](../examples/medical_chatbot/QUICKSTART.md)** - Get it running in 5 minutes
 
 ---
@@ -64,16 +64,13 @@ Welcome to the MDSA (Multi-Domain Specialized Agentic Orchestration) Framework d
 ### 🔬 For Researchers
 
 **Research & Analysis**
-- [Research Paper Content](RESEARCH_PAPER_CONTENT.md) - Academic research content and findings
-- [Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md) - Performance analysis and benchmarks
-- Coming Soon: [Framework Comparison](COMPARISON.md) - MDSA vs LangChain/AutoGen/CrewAI
-- Coming Soon: [Framework Rating](FRAMEWORK_RATING.md) - Detailed 10-dimension evaluation
+- [Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md) - Caching and request tracking
 
 **Technical Deep Dives**
 - [Architecture: Router Design](ARCHITECTURE.md#router-architecture)
 - [Architecture: RAG System](ARCHITECTURE.md#rag-dual-knowledge-base-system)
 - [Architecture: Caching Strategy](ARCHITECTURE.md#caching-strategy)
-- [Performance: Benchmarks](PERFORMANCE_OPTIMIZATIONS.md#performance-benchmarks)
+- [Routing benchmark](../benchmarks/README.md)
 
 ---
 
@@ -152,27 +149,9 @@ Complete API reference documentation:
 ### Performance & Research
 
 #### [Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md)
-Detailed performance analysis:
-- Benchmarking methodology
-- Performance metrics and results
-- Optimization techniques
-- Comparison with alternatives
-- Memory and resource usage
-- Scaling strategies
+How caching and request tracking work.
 
-**Best for**: Performance engineers, researchers, optimization work
-
----
-
-#### [Research Paper Content](RESEARCH_PAPER_CONTENT.md)
-Academic research and findings:
-- Research motivation and contributions
-- Experimental methodology
-- Results and analysis
-- Literature review
-- Future research directions
-
-**Best for**: Academic researchers, paper authors, citations
+Routing benchmark results are in [benchmarks/README.md](../benchmarks/README.md).
 
 ---
 
@@ -202,17 +181,11 @@ Academic research and findings:
 3. Review [Best Practices](DEVELOPER_GUIDE.md#6-best-practices)
 4. Join the development community
 
-### "I want to compare MDSA with other frameworks"
-1. Read [Performance Optimizations](PERFORMANCE_OPTIMIZATIONS.md)
-2. Coming Soon: Review [Framework Comparison](COMPARISON.md)
-3. Coming Soon: Check [Framework Rating](FRAMEWORK_RATING.md)
-4. Review [Research Paper Content](RESEARCH_PAPER_CONTENT.md)
-
 ### "I need help with a specific issue"
 1. Check Coming Soon: [FAQ](FAQ.md) for common questions
 2. Review [Setup Guide: Troubleshooting](SETUP_GUIDE.md#troubleshooting)
 3. Check [Developer Guide: Troubleshooting](DEVELOPER_GUIDE.md#7-troubleshooting)
-4. Search [GitHub Issues](https://github.com/your-org/mdsa-framework/issues)
+4. Search [GitHub Issues](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
 
 ---
 
@@ -221,7 +194,7 @@ Academic research and findings:
 ### Working Examples
 
 #### [Medical Chatbot](../examples/medical_chatbot/)
-Production-ready medical information chatbot demonstrating:
+Example medical information chatbot demonstrating:
 - Multi-domain configuration (5 medical specialties)
 - Dual RAG system with medical knowledge base
 - Response caching for common queries
@@ -241,8 +214,6 @@ The following documentation is planned and will be added in future updates:
 
 - **[FAQ](FAQ.md)** - Frequently asked questions and answers
 - **[Glossary](GLOSSARY.md)** - Technical terms and definitions
-- **[Framework Comparison](COMPARISON.md)** - Detailed comparison with LangChain, AutoGen, and CrewAI
-- **[Framework Rating](FRAMEWORK_RATING.md)** - 10-dimension evaluation with 8.7/10 overall rating
 - **[Getting Started Tutorial](getting-started/first-application.md)** - Step-by-step first application tutorial
 - **[REST API Integration Guide](guides/rest-api-integration.md)** - Complete REST API integration guide
 - **[Advanced Topics](guides/)** - Advanced configuration and optimization guides
@@ -252,7 +223,7 @@ The following documentation is planned and will be added in future updates:
 ## 🛠️ Additional Resources
 
 ### Code Repository
-- **[GitHub Repository](https://github.com/your-org/mdsa-framework)** - Source code and issue tracking
+- **[GitHub Repository](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework)** - Source code and issue tracking
 - **[Release Notes](../CHANGELOG.md)** - Version history and changes
 - **[Contributing Guide](../CONTRIBUTING.md)** - How to contribute to MDSA
 
@@ -264,7 +235,6 @@ The following documentation is planned and will be added in future updates:
 ### Related Documentation
 - **[README](../README.md)** - Project overview and quick start
 - **[License](../LICENSE)** - Apache 2.0 license details
-- **[Development Logs](../archive/development-logs/)** - Historical development records
 
 ---
 
@@ -277,7 +247,6 @@ All MDSA documentation follows these standards:
 - **Cross-References**: Links to related documentation
 - **Version Tracking**: Version numbers and last updated dates
 - **Beginner-Friendly**: Assumes minimal prior knowledge
-- **Production-Ready**: Real-world deployment guidance
 
 ---
 
@@ -301,7 +270,7 @@ If you can't find what you're looking for:
 
 1. Search this documentation hub
 2. Check the Coming Soon: [FAQ](FAQ.md)
-3. Search [GitHub Issues](https://github.com/your-org/mdsa-framework/issues)
+3. Search [GitHub Issues](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
 4. Create a new issue with the `documentation` label
 
 ---
@@ -320,7 +289,6 @@ Current documentation status:
 | **Examples** | ✅ Complete | Medical Chatbot |
 | **Tutorials** | 🚧 Planned | First Application Guide |
 | **Integration** | 🚧 Planned | REST API Guide |
-| **Comparison** | 🚧 Planned | Framework Comparison |
 | **Reference** | 🚧 Planned | FAQ, Glossary |
 
 **Overall Coverage**: 70% complete (7/10 categories)
@@ -328,5 +296,5 @@ Current documentation status:
 ---
 
 **Last Updated**: December 2025
-**Version**: 1.0.0
+**Version**: 2.1.1
 **Maintained by**: MDSA Framework Team

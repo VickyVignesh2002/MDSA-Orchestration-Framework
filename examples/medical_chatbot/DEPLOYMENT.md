@@ -177,7 +177,7 @@ sudo usermod -aG docker ubuntu
 **3. Deploy Application:**
 ```bash
 # Clone repository
-git clone https://github.com/your-org/mdsa-framework.git
+git clone https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework.git
 cd mdsa-framework/examples/medical_chatbot
 
 # Create virtual environment
@@ -510,8 +510,7 @@ systemctl restart medical-chatbot
 
 For deployment issues:
 - Documentation: [README.md](README.md)
-- GitHub Issues: [Report deployment issues](https://github.com/your-org/mdsa-framework/issues)
-- Email: devops@your-org.com
+- GitHub Issues: [Report deployment issues](https://github.com/VickyVignesh2002/MDSA-Orchestration-Framework/issues)
 
 ---
 

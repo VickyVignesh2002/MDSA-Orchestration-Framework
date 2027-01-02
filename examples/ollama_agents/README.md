@@ -54,7 +54,7 @@ j:\ME CSE\Sem III\Research Paper\MDSA Orcherstartion Framework\MDSA\version_1\
 ### Option A — Routing only (no Ollama needed)
 
 ```powershell
-python demo_ollama_agents/demo.py --routing-only
+python examples/ollama_agents/demo.py --routing-only
 ```
 
 Shows: agent table, routing results for 6 queries, summary stats.
@@ -66,7 +66,7 @@ Shows: agent table, routing results for 6 queries, summary stats.
 ollama serve
 
 # 2. Run demo (auto-detects Ollama)
-python demo_ollama_agents/demo.py
+python examples/ollama_agents/demo.py
 ```
 
 Shows: everything from Option A **plus** a 2-3 sentence response from the
@@ -75,7 +75,7 @@ assigned agent for each query.
 ### Option C — Benchmark (45 queries, accuracy + latency)
 
 ```powershell
-python demo_ollama_agents/benchmark.py
+python examples/ollama_agents/benchmark.py
 ```
 
 Output:
@@ -89,7 +89,7 @@ it_support           15     15     100.0%        7.61      7.61
 OVERALL              45     45     100.0%        7.61      7.67
 ```
 
-Results are saved to `demo_ollama_agents/benchmark_results.json`.
+Results are saved to `examples/ollama_agents/benchmark_results.json`.
 
 ---
 
@@ -99,7 +99,7 @@ Results are saved to `demo_ollama_agents/benchmark_results.json`.
 User Query
     │
     ▼
-MDSA IntentRouter (keyword fallback on Python 3.13)
+MDSA IntentRouter (TinyBERT or keywords)
     ├── "ICD-10 code for diabetes"   → medical    → medical_coder
     ├── "SSL cert expired on portal" → it_support → security_analyst
     └── "Calculate tax on revenue"   → finance    → finance_analyst
@@ -123,24 +123,31 @@ Agent selection within a domain uses keyword rules:
 
 ---
 
-## Python 3.13 Note
+## Routing backend
 
-TinyBERT is disabled on Python 3.13 (PyTorch not yet fully compatible).
-The demo uses keyword-based routing, which still achieves 100% accuracy on
-this benchmark because the domain keywords discriminate cleanly.
+Routing uses TinyBERT, which is downloaded (about 290 MB) on first use. To use
+keyword routing instead:
 
-To force TinyBERT (once compatible PyTorch wheels are available):
 ```powershell
-$env:MDSA_FORCE_TINYBERT = "1"
-python demo_ollama_agents/demo.py
+$env:MDSA_DISABLE_TINYBERT = "1"
+python examples/ollama_agents/demo.py
 ```
+
+The demo queries were written together with the domain keywords, so the demo's
+routing score says little about accuracy on real queries. See
+[benchmarks/README.md](../../benchmarks/README.md) for measured results.
+
+## Connecting to the dashboard
+
+Set the same `MDSA_SERVICE_KEY` for the dashboard and this app. Without it the
+dashboard rejects request tracking and knowledge-base searches.
 
 ---
 
 ## Files created by running the demo
 
 ```
-demo_ollama_agents/
+examples/ollama_agents/
     benchmark_results.json   ← benchmark output (overwritten each run)
     mdsa_audit.jsonl         ← audit log (created in project root)
 ```
