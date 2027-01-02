@@ -574,6 +574,7 @@ async def welcome_page(request: Request):
         domains_list, apps_list = [], []
 
     return templates.TemplateResponse(
+        request,
         "welcome.html",
         {
             "request": request,
@@ -591,6 +592,7 @@ async def admin_monitor_page(request: Request):
     """Real-time monitoring dashboard with visualizations (admin)"""
     user = _get_request_user(request)
     return templates.TemplateResponse(
+        request,
         "monitor.html",
         {"request": request, "user": user}
     )
@@ -611,6 +613,7 @@ async def admin_domains_page(request: Request):
     domains_list = domains_response.get('domains', [])
 
     return templates.TemplateResponse(
+        request,
         "domains.html",
         {
             "request": request,
@@ -653,6 +656,7 @@ async def login_page(request: Request, db: SQLSession = Depends(get_db_session))
         return RedirectResponse(url="/welcome", status_code=302)
 
     return templates.TemplateResponse(
+        request,
         "login.html",
         {"request": request}
     )
@@ -795,6 +799,7 @@ async def admin_rag_page(request: Request):
     rag_response = await get_rag_stats()
 
     return templates.TemplateResponse(
+        request,
         "admin_rag.html",
         {
             "request": request,
@@ -1087,6 +1092,7 @@ async def admin_models_page(request: Request):
     domains_list = domains_response.get('domains', [])
 
     return templates.TemplateResponse(
+        request,
         "admin_models.html",
         {
             "request": request,
@@ -1310,6 +1316,7 @@ async def admin_tools_page(request: Request):
     user = _get_request_user(request)
 
     return templates.TemplateResponse(
+        request,
         "admin_tools.html",
         {
             "request": request,

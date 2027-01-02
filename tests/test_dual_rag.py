@@ -21,6 +21,13 @@ from mdsa.memory.dual_rag import (
 )
 
 
+@pytest.fixture(autouse=True)
+def own_store(tmp_path, monkeypatch):
+    """A vector store on disk outlives a test, so every test gets its own."""
+    monkeypatch.setenv("MDSA_KNOWLEDGE_BASE_PATH", str(tmp_path / "knowledge_base"))
+
+
+
 class TestLocalRAG:
     """Test LocalRAG (domain-specific isolated knowledge)"""
 
@@ -457,9 +464,9 @@ class TestIntegration:
         assert len(results['local'].documents) > 0
         assert len(results['global'].documents) > 0
 
-        # Billing cannot see coding's ICD codes
+        # Billing cannot see coding's ICD codes. Search by meaning may still return its own document.
         results_billing = dual_rag.retrieve("ICD-10 E11", "medical_billing", top_k=3)
-        assert len(results_billing['local'].documents) == 0  # No ICD codes in billing
+        assert not any("ICD-10" in d.content for d in results_billing['local'].documents)
 
     def test_performance(self):
         """Test retrieval performance"""

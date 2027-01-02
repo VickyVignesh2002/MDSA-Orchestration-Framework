@@ -151,6 +151,8 @@ class ModelRegistry:
             model_info = self._models.get(model_id)
             if model_info:
                 model_info.mark_used()
+                # Keep the order of use as well: two times can be equal on a coarse clock
+                self._models[model_id] = self._models.pop(model_id)
             return model_info
 
     def is_loaded(self, model_id: str) -> bool:

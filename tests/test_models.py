@@ -224,6 +224,18 @@ class TestModelRegistry:
         assert not registry.is_loaded("model2")  # Evicted (LRU)
         assert registry.is_loaded("model3")
 
+    def test_eviction_follows_use_when_the_clock_stands_still(self, tiny_model_config, monkeypatch):
+        """Windows clocks can return the same time for several calls."""
+        monkeypatch.setattr("mdsa.models.registry.time.time", lambda: 1.0)
+        registry = ModelRegistry(max_models=2)
+        registry.register("model1", tiny_model_config, "mock1")
+        registry.register("model2", tiny_model_config, "mock2")
+        for model_id in ("model1", "model2"):
+            registry._models[model_id].last_used = 1.0
+        registry.get("model1")
+        registry.register("model3", tiny_model_config, "mock3")
+        assert registry.is_loaded("model1") and not registry.is_loaded("model2")
+
     def test_registry_stats(self, tiny_model_config):
         """Test getting registry statistics."""
         registry = ModelRegistry(max_models=2)

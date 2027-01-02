@@ -6,9 +6,16 @@ Provides reusable fixtures for testing MDSA framework components.
 
 import os
 
-# Keep the suite offline and fast: routing tests use the keyword backend unless
-# a test opts in. Must be set before mdsa is imported.
-os.environ.setdefault("MDSA_DISABLE_TINYBERT", "1")
+# Keep the suite offline and fast: no test loads a model, torch or a vector store
+# unless it opts in. Must be set before mdsa is imported.
+for _name in (
+    "MDSA_DISABLE_TINYBERT",
+    "MDSA_DISABLE_SENTENCE_TRANSFORMERS",
+    "MDSA_DISABLE_CHROMADB",
+    "MDSA_DISABLE_HF_MODELS",
+    "MDSA_DISABLE_TORCH",
+):
+    os.environ.setdefault(_name, "1")
 
 import pytest
 import pytest_asyncio
