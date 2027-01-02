@@ -558,7 +558,7 @@ class TinyBERTOrchestrator:
             >>> result = orchestrator.process_request("Transfer money")
             >>> print(result['metadata']['domain'])
         """
-        start_time = time.time()
+        start_time = time.perf_counter()
         correlation_id = f"req_{int(time.time() * 1000)}"
         context = context or {}
         actor = str(context.get("actor") or context.get("user_id") or "system")
@@ -617,7 +617,7 @@ class TinyBERTOrchestrator:
                         confidence,
                         correlation_id,
                         actor,
-                        latency_ms=(time.time() - start_time) * 1000,
+                        latency_ms=(time.perf_counter() - start_time) * 1000,
                     )
 
             # 3. VALIDATE_PRE
@@ -636,7 +636,7 @@ class TinyBERTOrchestrator:
             )
 
             if not pre_validation.valid:
-                latency_ms = (time.time() - start_time) * 1000
+                latency_ms = (time.perf_counter() - start_time) * 1000
                 self.stats['requests_total'] += 1
                 self.stats['requests_failed'] += 1
                 self.stats['requests_rejected'] += 1
@@ -678,7 +678,7 @@ class TinyBERTOrchestrator:
             rag_context = []
             rag_retrieval_time_ms = 0
             if self.enable_rag and self.dual_rag:
-                rag_start = time.time()
+                rag_start = time.perf_counter()
                 try:
                     rag_results = self.dual_rag.retrieve(
                         query=query,
@@ -702,7 +702,7 @@ class TinyBERTOrchestrator:
                                     'metadata': doc.metadata
                                 })
 
-                    rag_retrieval_time_ms = (time.time() - rag_start) * 1000
+                    rag_retrieval_time_ms = (time.perf_counter() - rag_start) * 1000
                     self.stats['requests_rag'] += 1
                     self.logger.info(
                         f"[Phase 3] RAG retrieval: {len(rag_context)} docs in {rag_retrieval_time_ms:.1f}ms"
@@ -725,7 +725,7 @@ class TinyBERTOrchestrator:
                 self.state_machine.transition(WorkflowState.EXECUTE)
                 self._publish_state_change(WorkflowState.EXECUTE, correlation_id)
 
-                exec_start = time.time()
+                exec_start = time.perf_counter()
                 try:
                     model, tokenizer = self.domain_models[domain]
 
@@ -753,7 +753,7 @@ class TinyBERTOrchestrator:
                     elif len(response_text) > len(prompt):
                         response_text = response_text[len(prompt):].strip()
 
-                    execution_time_ms = (time.time() - exec_start) * 1000
+                    execution_time_ms = (time.perf_counter() - exec_start) * 1000
                     response_source = "domain_model"
                     self.logger.info(
                         f"[Phase 3] Ollama execution: {len(response_text)} chars in {execution_time_ms:.1f}ms"
@@ -767,7 +767,7 @@ class TinyBERTOrchestrator:
                         rag_context=rag_context,
                         error_hint=str(e),
                     )
-                    execution_time_ms = (time.time() - exec_start) * 1000
+                    execution_time_ms = (time.perf_counter() - exec_start) * 1000
                     response_source = "fallback_after_model_error"
             else:
                 # Phase 2: No model configured, routing only
@@ -777,13 +777,13 @@ class TinyBERTOrchestrator:
                 self.state_machine.transition(WorkflowState.EXECUTE)
                 self._publish_state_change(WorkflowState.EXECUTE, correlation_id)
 
-                exec_start = time.time()
+                exec_start = time.perf_counter()
                 response_text = self._build_fallback_response(
                     query=query,
                     domain=domain,
                     rag_context=rag_context,
                 )
-                execution_time_ms = (time.time() - exec_start) * 1000
+                execution_time_ms = (time.perf_counter() - exec_start) * 1000
                 response_source = "fallback_no_model"
                 self.logger.info(
                     "[Phase 2] No model configured for domain '%s' - using fallback response",
@@ -832,7 +832,7 @@ class TinyBERTOrchestrator:
             self._publish_state_change(WorkflowState.RETURN, correlation_id)
 
             # Calculate latency
-            latency_ms = (time.time() - start_time) * 1000
+            latency_ms = (time.perf_counter() - start_time) * 1000
 
             # Update statistics
             self.stats['requests_total'] += 1
@@ -926,7 +926,7 @@ class TinyBERTOrchestrator:
                 'message': str(e),
                 'metadata': {
                     'correlation_id': correlation_id,
-                    'latency_ms': (time.time() - start_time) * 1000
+                    'latency_ms': (time.perf_counter() - start_time) * 1000
                 }
             }
 
@@ -1073,7 +1073,7 @@ class TinyBERTOrchestrator:
                     'message': f'Reasoning failed: {reasoning_result.error}',
                     'metadata': {
                         'correlation_id': correlation_id,
-                        'latency_ms': (time.time() - start_time) * 1000,
+                        'latency_ms': (time.perf_counter() - start_time) * 1000,
                         'reasoning_error': reasoning_result.error
                     }
                 }
@@ -1123,7 +1123,7 @@ class TinyBERTOrchestrator:
             )
 
             if not pre_validation.valid:
-                latency_ms = (time.time() - start_time) * 1000
+                latency_ms = (time.perf_counter() - start_time) * 1000
                 self.stats['requests_total'] += 1
                 self.stats['requests_failed'] += 1
                 self.stats['requests_rejected'] += 1
@@ -1172,7 +1172,7 @@ class TinyBERTOrchestrator:
                                 'message': f'Task {task.task_id} dependency {dep_id} not satisfied',
                                 'metadata': {
                                     'correlation_id': correlation_id,
-                                    'latency_ms': (time.time() - start_time) * 1000
+                                    'latency_ms': (time.perf_counter() - start_time) * 1000
                                 }
                             }
 
@@ -1232,7 +1232,7 @@ class TinyBERTOrchestrator:
             self._publish_state_change(WorkflowState.RETURN, correlation_id)
 
             # Calculate latency
-            latency_ms = (time.time() - start_time) * 1000
+            latency_ms = (time.perf_counter() - start_time) * 1000
 
             # Update statistics
             self.stats['requests_total'] += 1
@@ -1314,7 +1314,7 @@ class TinyBERTOrchestrator:
                 'message': str(e),
                 'metadata': {
                     'correlation_id': correlation_id,
-                    'latency_ms': (time.time() - start_time) * 1000,
+                    'latency_ms': (time.perf_counter() - start_time) * 1000,
                     'reasoning_used': True,
                     'state_history': [s.value for s in self.state_machine.get_state_history()]
                 }

@@ -161,6 +161,12 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
                 initial_success + 1
             )
 
+    def test_latency_does_not_depend_on_the_wall_clock(self):
+        """The wall clock of Windows can stand still for 15 ms."""
+        with patch("mdsa.core.orchestrator.time.time", return_value=1.0):
+            result = self.orchestrator.process_request("transfer money")
+        self.assertGreater(result["metadata"]["latency_ms"], 0)
+
     def test_latency_tracking(self):
         """Test latency is tracked for requests."""
         self.orchestrator.register_domain("finance", "Finance", ["money"])

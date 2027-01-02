@@ -130,7 +130,7 @@ class IntentRouter:
                 AutoTokenizer = _auto_tokenizer
 
             logger.info(f"Loading TinyBERT model: {self.model_name}")
-            start = time.time()
+            start = time.perf_counter()
 
             # Determine cache directory
             cache_dir = Path.home() / ".mdsa" / "models" / "tinybert"
@@ -161,7 +161,7 @@ class IntentRouter:
             #         logger.warning(f"torch.compile failed: {e}. Using standard model.")
             logger.debug("Using standard eager mode for inference (torch.compile disabled)")
 
-            elapsed = time.time() - start
+            elapsed = time.perf_counter() - start
             logger.info(f"Model loaded in {elapsed:.2f}s")
 
             self._model_loaded = True
@@ -218,7 +218,7 @@ class IntentRouter:
             return
 
         logger.info(f"Precomputing embeddings for {len(self.domains)} domains...")
-        start = time.time()
+        start = time.perf_counter()
 
         try:
             for domain_name, domain_info in self.domains.items():
@@ -226,7 +226,7 @@ class IntentRouter:
                 self._domain_embeddings[domain_name] = embedding
 
             self._embeddings_computed = True
-            elapsed_ms = (time.time() - start) * 1000
+            elapsed_ms = (time.perf_counter() - start) * 1000
             logger.info(f"Domain embeddings computed in {elapsed_ms:.2f}ms (saves ~100-250ms per request)")
 
         except Exception as e:
