@@ -1,0 +1,710 @@
+{
+ "domains": [
+  {
+   "name": "product_catalog",
+   "description": "Product search, recommendations, and specifications",
+   "keywords": [
+    "product",
+    "search",
+    "find",
+    "show",
+    "recommend",
+    "best",
+    "top",
+    "specs",
+    "stock",
+    "available"
+   ]
+  },
+  {
+   "name": "shopping_cart",
+   "description": "Shopping cart, checkout, pricing, and payment",
+   "keywords": [
+    "cart",
+    "checkout",
+    "price",
+    "discount",
+    "coupon",
+    "payment",
+    "pay",
+    "total",
+    "tax",
+    "promo"
+   ]
+  },
+  {
+   "name": "order_management",
+   "description": "Order tracking, returns, refunds, and modifications",
+   "keywords": [
+    "order",
+    "track",
+    "return",
+    "refund",
+    "cancel",
+    "delivery",
+    "shipping",
+    "package",
+    "exchange",
+    "modify"
+   ]
+  },
+  {
+   "name": "customer_service",
+   "description": "Customer support, policies, FAQs, and account help",
+   "keywords": [
+    "support",
+    "help",
+    "contact",
+    "service",
+    "policy",
+    "account",
+    "reset",
+    "update",
+    "complaint",
+    "feedback"
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "query": "Show me running shoes under $100",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Find wireless headphones with noise cancellation",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Search for men's casual shirts size large",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Best selling laptops this month",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Outdoor camping tents for 4 people",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Gaming mouse with RGB lighting",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Women's winter jackets on sale",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Smart watches compatible with iPhone",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Kitchen appliances under $200",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Ergonomic office chairs with lumbar support",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Recommend books similar to Harry Potter",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Suggest wireless earbuds for running",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Best coffee makers for home use",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Top rated protein powder brands",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Popular yoga mats for beginners",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Recommend tablets for reading ebooks",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Best standing desks for work from home",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Suggest camera lenses for portrait photography",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Top gaming laptops under $1500",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Recommend baby strollers for travel",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "What are the specs of iPhone 15 Pro",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Product dimensions for this bookshelf",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Battery life of this laptop",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Material composition of this jacket",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Weight capacity of this desk",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Display resolution of this monitor",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Warranty details for this appliance",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Compatible accessories for this camera",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Color options available for this item",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Storage capacity of this hard drive",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Is this item in stock",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "When will this product be available",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Check availability in size medium",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Notify me when back in stock",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Store availability near me",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Expected restock date for this item",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Alternative products in stock",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Last units available",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Pre-order availability",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Out of stock notification",
+   "domain": "product_catalog"
+  },
+  {
+   "query": "Add this item to cart",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Remove product from shopping cart",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Update quantity to 3",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Clear my shopping cart",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Move item to wishlist",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Save cart for later",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "View shopping cart summary",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Edit cart items",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Add gift wrap option",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Apply product bundle discount",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Apply coupon code SAVE20",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "What discounts are available",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Calculate total with tax",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Show price breakdown",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Apply student discount",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Enter promo code for free shipping",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Check if eligible for bulk discount",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Apply loyalty points to purchase",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Calculate tax for my zip code",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Show price after coupon",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Proceed to checkout",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Select express checkout",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Choose payment method",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Use saved payment information",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Guest checkout option",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Add billing address",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Enter shipping address",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Select delivery method",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Estimate delivery date",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Review order before purchase",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Pay with credit card",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Use PayPal checkout",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Apple Pay option available",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Save card for future purchases",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Split payment between cards",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Gift card payment",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Buy now pay later options",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Cryptocurrency payment accepted",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "International payment methods",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Secure payment processing",
+   "domain": "shopping_cart"
+  },
+  {
+   "query": "Track my order #12345",
+   "domain": "order_management"
+  },
+  {
+   "query": "Where is my package",
+   "domain": "order_management"
+  },
+  {
+   "query": "Check order status",
+   "domain": "order_management"
+  },
+  {
+   "query": "Estimated delivery date for order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Update shipping address for order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Cancel my recent order",
+   "domain": "order_management"
+  },
+  {
+   "query": "View order history",
+   "domain": "order_management"
+  },
+  {
+   "query": "Tracking number for shipment",
+   "domain": "order_management"
+  },
+  {
+   "query": "Package delivery location",
+   "domain": "order_management"
+  },
+  {
+   "query": "Order confirmation email",
+   "domain": "order_management"
+  },
+  {
+   "query": "Initiate return for this item",
+   "domain": "order_management"
+  },
+  {
+   "query": "What is the return policy",
+   "domain": "order_management"
+  },
+  {
+   "query": "Print return shipping label",
+   "domain": "order_management"
+  },
+  {
+   "query": "Request refund for order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Exchange for different size",
+   "domain": "order_management"
+  },
+  {
+   "query": "Return window for this product",
+   "domain": "order_management"
+  },
+  {
+   "query": "Refund processing time",
+   "domain": "order_management"
+  },
+  {
+   "query": "Return item without receipt",
+   "domain": "order_management"
+  },
+  {
+   "query": "Defective product replacement",
+   "domain": "order_management"
+  },
+  {
+   "query": "Cancel return request",
+   "domain": "order_management"
+  },
+  {
+   "query": "Change delivery address",
+   "domain": "order_management"
+  },
+  {
+   "query": "Update order quantity",
+   "domain": "order_management"
+  },
+  {
+   "query": "Add items to existing order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Split order into separate shipments",
+   "domain": "order_management"
+  },
+  {
+   "query": "Expedite shipping for order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Hold order for pickup",
+   "domain": "order_management"
+  },
+  {
+   "query": "Combine multiple orders",
+   "domain": "order_management"
+  },
+  {
+   "query": "Modify order before shipping",
+   "domain": "order_management"
+  },
+  {
+   "query": "Cancel specific item from order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Change payment method for order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Package marked delivered but not received",
+   "domain": "order_management"
+  },
+  {
+   "query": "Damaged item during shipping",
+   "domain": "order_management"
+  },
+  {
+   "query": "Wrong item delivered",
+   "domain": "order_management"
+  },
+  {
+   "query": "Missing items from order",
+   "domain": "order_management"
+  },
+  {
+   "query": "Late delivery compensation",
+   "domain": "order_management"
+  },
+  {
+   "query": "Reroute package to new address",
+   "domain": "order_management"
+  },
+  {
+   "query": "Sign for delivery not available",
+   "domain": "order_management"
+  },
+  {
+   "query": "Package stolen from doorstep",
+   "domain": "order_management"
+  },
+  {
+   "query": "Delivery attempted but no one home",
+   "domain": "order_management"
+  },
+  {
+   "query": "Schedule redelivery",
+   "domain": "order_management"
+  },
+  {
+   "query": "How do I contact customer service",
+   "domain": "customer_service"
+  },
+  {
+   "query": "What are your business hours",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Live chat support available",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Email support contact",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Phone number for customer service",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Submit support ticket",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Escalate my complaint",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Speak to supervisor",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Customer service callback request",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Technical support for website",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Reset my password",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Update account email address",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Delete my account",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Change billing information",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Verify my account",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Link social media account",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Manage notification preferences",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Two-factor authentication setup",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Account security settings",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Privacy policy for account data",
+   "domain": "customer_service"
+  },
+  {
+   "query": "What is your shipping policy",
+   "domain": "customer_service"
+  },
+  {
+   "query": "International shipping available",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Gift wrapping service",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Price match guarantee",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Warranty information",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Privacy policy details",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Terms and conditions",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Product authenticity guarantee",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Environmental sustainability policy",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Corporate social responsibility",
+   "domain": "customer_service"
+  },
+  {
+   "query": "File a complaint about service",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Report incorrect product description",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Website not working properly",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Product quality issue",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Poor customer service experience",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Leave product review",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Submit feedback on website",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Report counterfeit product",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Pricing error on website",
+   "domain": "customer_service"
+  },
+  {
+   "query": "Suggest product improvement",
+   "domain": "customer_service"
+  }
+ ]
+}
