@@ -58,6 +58,7 @@ import uvicorn
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from mdsa import __version__
 from mdsa.core.orchestrator import TinyBERTOrchestrator
 from mdsa.config.ports import MDSA_DASHBOARD_PORT
 from mdsa.domains.registry import DomainRegistry
@@ -95,12 +96,13 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title="MDSA Monitoring Dashboard",
     description="Real-time monitoring and visualization for Multi-Domain Specialized Agentic Orchestration Framework",
-    version="1.0.0"
+    version=__version__
 )
 
 # Setup templates and static files
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["mdsa_version"] = __version__  # lets browsers drop cached scripts after an upgrade
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 # Rate limit error handler
@@ -1070,8 +1072,7 @@ async def admin_models_page(request: Request):
             "request": request,
             "user": user,
             "config": config,
-            "config_json": json.dumps(config),
-            "domains_json": json.dumps(domains_list)
+            "domains": domains_list
         }
     )
 
@@ -1548,7 +1549,7 @@ async def health_check():
     return {
         "status": "healthy",
         "timestamp": datetime.now().isoformat(),
-        "version": "1.0.0",
+        "version": __version__,
         "components": {
             "orchestrator": mdsa_orchestrator is not None,
             "domain_registry": domain_registry is not None,
@@ -2262,8 +2263,8 @@ async def get_metrics():
     if not apps:
         local_metrics = get_current_metrics()
         aggregated_metrics.update({
-            "total_domains": local_metrics.get('domains', 0),
-            "total_requests": local_metrics.get('total_requests', 0),
+            "total_domains": local_metrics['domains']['total'],
+            "total_requests": local_metrics['requests']['total'],
             "rag_documents": 0
         })
 
@@ -2541,6 +2542,7 @@ async def metrics_websocket(websocket: WebSocket):
             # Keep connection alive and send aggregated metrics every 2 seconds
             # Use aggregated metrics from all registered apps
             aggregated = await get_metrics()
+            local = get_current_metrics()
 
             # Format for monitor page compatibility
             metrics = {
@@ -2551,8 +2553,9 @@ async def metrics_websocket(websocket: WebSocket):
                 },
                 "requests": {
                     "total": aggregated.get('total_requests', 0),
-                    "recent": 0
+                    "recent": local["requests"]["recent"]
                 },
+                "orchestrator": local["orchestrator"],
                 "models": {
                     "total": aggregated.get('total_models', 0)
                 },

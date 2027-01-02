@@ -33,9 +33,10 @@
         <div class="domain-list">
             {% for domain in domains %}
             <div class="domain-item">
-                <h3>{{ domain.description or domain.domain_id }}</h3>
+                <h3>{{ domain.name or domain.domain_id }}</h3>
+                <p>{{ domain.description }}</p>
                 <p><strong>Domain ID:</strong> {{ domain.domain_id }}</p>
-                <p><strong>Model:</strong> {{ domain.model_name }}</p>
+                <p><strong>Model:</strong> {{ domain.model or 'Not set' }}</p>
                 <p><strong>Device:</strong> {{ domain.device or 'cpu' }}</p>
                 <p><strong>Status:</strong> <span style="color: #4CAF50;">{{ domain.status or 'active' }}</span></p>
                 {% if domain.app_name %}

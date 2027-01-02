@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.1.1] - Unreleased
 
 ### Security
+- Domain names supplied by a registered app can no longer run script on the model configuration page.
 - Dashboard data endpoints (`/api/requests`, `/api/requests/track`, `/api/metrics`, `/api/apps`, `/api/domains`, `/api/models`, `/api/rag*`, `/api/visualization-data`) and the `/ws/metrics` WebSocket now require a login, and `/api/requests`, `/api/rag/documents/all` and `/api/rag/query` an admin role (or, for searches, the service key). In 2.1.0 anyone who could reach the port could read the query history.
 - Uploaded document text, and tool, model and domain names, are now escaped in the admin pages. Before, a crafted document could run scripts in an administrator's browser.
 - Tool API keys are encrypted with a key generated for the installation when `MDSA_ENCRYPTION_KEY` is not set, instead of a default key published in the source. Keys saved by 2.1.0 can still be read; save them again to re-encrypt them.
@@ -28,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `benchmarks/run.py` replaces the previous benchmark scripts. It compares routers on the same domains and reports confidence intervals.
 
 ### Fixed
+- The dashboard monitor page shows real totals and draws its charts again, the timeline included.
+- The dashboard shows the signed-in user, the domain names and models, and the running version.
 - The README quick start raised `KeyError: 'domain'`.
 - Writing an audit event no longer re-reads the whole log, and concurrent writes within one process no longer break the hash chain.
 - `examples/medical_chatbot` imported modules from a directory that is not in the repository.

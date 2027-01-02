@@ -42,7 +42,7 @@ function createSankeyDiagram(containerId, data) {
     // Create nodes and links for Sankey
     const nodes = [
         { name: "User Queries", id: 0 },
-        { name: "TinyBERT Router", id: 1 },
+        { name: "Router", id: 1 },
         ...data.domains.map((d, i) => ({ name: d.name, id: i + 2 })),
         { name: "Successful Responses", id: data.domains.length + 2 },
         { name: "Escalated", id: data.domains.length + 3 }
@@ -356,7 +356,7 @@ function createTimelineChart(containerId, data) {
     container.html("");
 
     // Check for empty data
-    if (!data || !Array.isArray(data) || data.length === 0) {
+    if (!data?.timeline?.length) {
         container.html(`
             <div style="text-align: center; padding: 60px 20px; color: #888;">
                 <p style="font-size: 14px;">⏱️ No request timeline data</p>

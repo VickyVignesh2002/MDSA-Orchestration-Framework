@@ -216,7 +216,7 @@
         <h1>Model Configuration</h1>
         <p>Configure orchestration and domain models</p>
         <div class="user-info">
-            Logged in as: <strong>{{ user.name }}</strong>
+            Logged in as: <strong>{{ user.username }}</strong>
             <button class="logout-btn" onclick="logout()">Logout</button>
         </div>
     </div>
@@ -326,8 +326,8 @@
         const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     </script>
     <script>
-        let currentConfig = {{ config_json | safe }};
-        let domains = {{ domains_json | safe }};
+        let currentConfig = {{ config | tojson }};
+        let domains = {{ domains | tojson }};
         let availableModels = [];
 
         document.addEventListener('DOMContentLoaded', () => {

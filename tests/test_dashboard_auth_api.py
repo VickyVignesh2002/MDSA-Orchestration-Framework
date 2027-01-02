@@ -30,6 +30,11 @@ def _load_dashboard_app(monkeypatch, tmp_path):
     from mdsa.core.db import init as db_init
     from mdsa.auth import secure_auth
 
+    from mdsa.core import rate_limit
+
+    # The login limit is counted per process, so earlier tests would use it up.
+    monkeypatch.setattr(rate_limit, "_rate_limiter", None)
+
     reload_config()
     db_connection._engine = None
     db_connection._SessionLocal = None
@@ -217,3 +222,41 @@ def test_query_returns_retrieved_documents_only_to_admins(monkeypatch, tmp_path)
             ).json()
             assert reply["response"] == "answer"
             assert ("rag_context" in reply) is sees_documents
+
+
+def test_dashboard_pages_show_real_values(monkeypatch, tmp_path):
+    """Problems found by opening the dashboard in a browser."""
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    import mdsa
+
+    with TestClient(dashboard_app.app) as client:
+        client.post("/api/auth/login", json={"username": "admin", "password": "TestPass123!"})
+
+        # The monitor page shows these directly; objects appeared as "[object Object]".
+        metrics = client.get("/api/metrics").json()
+        for key in ("total_domains", "total_requests", "total_models", "rag_documents"):
+            assert isinstance(metrics[key], int), key
+
+        assert client.get("/api/health").json()["version"] == mdsa.__version__
+
+        assert f"visualizations.js?v={mdsa.__version__}" in client.get("/admin/monitor").text
+
+        for page in ("/admin/rag", "/admin/models", "/admin/tools"):
+            assert ">admin</strong>" in client.get(page).text, page
+
+
+def test_model_page_escapes_domain_text_inside_script(monkeypatch, tmp_path):
+    """A registered app controls its domain names, so they must not close the script."""
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    payload = "</script><script>alert(1)</script>"
+
+    async def fake_domains():
+        return {"domains": [{"domain_id": "x", "name": payload, "description": payload}], "count": 1}
+
+    monkeypatch.setattr(dashboard_app, "list_domains", fake_domains)
+    with TestClient(dashboard_app.app) as client:
+        client.post("/api/auth/login", json={"username": "admin", "password": "TestPass123!"})
+        page = client.get("/admin/models")
+        assert page.status_code == 200
+        assert payload not in page.text
+        assert "alert(1)" in page.text  # the name still reaches the page, escaped

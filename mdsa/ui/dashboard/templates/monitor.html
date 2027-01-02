@@ -65,7 +65,7 @@
     <div class="d3-tooltip"></div>
 
     <!-- Load visualization library -->
-    <script src="/static/js/visualizations.js"></script>
+    <script src="/static/js/visualizations.js?v={{ mdsa_version }}"></script>
 
     <script>
         // WebSocket connection for real-time updates from MDSA Dashboard (dynamic port)
@@ -92,22 +92,26 @@
 
         // Update metrics cards
         function updateMetricsCards(data) {
+            // /ws/metrics nests its totals; /api/metrics returns them flat.
+            const domains = data.domains?.total ?? data.total_domains ?? 0;
+            const requests = data.requests?.total ?? data.total_requests ?? 0;
+            const documents = data.rag?.total_documents ?? data.rag_documents ?? 0;
             const metricsContainer = document.getElementById('metrics');
             metricsContainer.innerHTML = `
                 <div class="stat-card">
-                    <h3>${data.domains.total}</h3>
+                    <h3>${domains}</h3>
                     <p>Total Domains</p>
                 </div>
                 <div class="stat-card blue">
-                    <h3>${data.requests.total}</h3>
+                    <h3>${requests}</h3>
                     <p>Total Requests</p>
                 </div>
                 <div class="stat-card orange">
-                    <h3>${data.requests.recent}</h3>
+                    <h3>${data.requests?.recent ?? 0}</h3>
                     <p>Recent Requests</p>
                 </div>
                 <div class="stat-card purple">
-                    <h3>${data.rag ? data.rag.total_documents || data.rag.global_documents || 0 : 0}</h3>
+                    <h3>${documents}</h3>
                     <p>RAG Documents</p>
                 </div>
             `;
@@ -116,7 +120,7 @@
             const systemInfo = document.getElementById('system-info');
             const orchestratorStats = data.orchestrator || {};
             systemInfo.innerHTML = `
-                <p><strong>Timestamp:</strong> ${new Date(data.timestamp).toLocaleString()}</p>
+                <p><strong>Timestamp:</strong> ${new Date(data.timestamp ?? Date.now()).toLocaleString()}</p>
                 <p><strong>Total Requests Processed:</strong> ${orchestratorStats.requests_total || 0}</p>
                 <p><strong>Successful Requests:</strong> ${orchestratorStats.requests_success || 0}</p>
                 <p><strong>Failed Requests:</strong> ${orchestratorStats.requests_failed || 0}</p>
@@ -145,17 +149,6 @@
 
         // Auto-refresh visualizations every 30 seconds
         setInterval(initializeDashboard, 30000);
-
-        // Refresh metrics every 2 seconds
-        setInterval(async () => {
-            try {
-                const response = await fetch('/api/metrics');
-                const data = await response.json();
-                updateMetricsCards(data);
-            } catch (error) {
-                console.error('Error refreshing metrics:', error);
-            }
-        }, 2000);
     </script>
 </body>
 </html>
