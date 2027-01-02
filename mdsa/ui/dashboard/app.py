@@ -257,7 +257,7 @@ class TrackedRequest(BaseModel):
     query: str = ""
     domain: str = "unknown"
     status: str = "unknown"
-    latency_ms: float = Field(default=0, ge=0, allow_inf_nan=False)
+    latency_ms: float = Field(default=0, ge=0, le=86_400_000, allow_inf_nan=False)  # at most a day
     response_preview: str = ""
     app_id: str = "unknown"
 

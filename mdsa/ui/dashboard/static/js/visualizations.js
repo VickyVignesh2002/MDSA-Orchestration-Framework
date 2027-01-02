@@ -204,7 +204,7 @@ function createLatencyHeatmap(containerId, data) {
                 .attr("stroke-width", 1)
                 .on("mouseover", function(event) {
                     d3.select(this).attr("stroke", "#fff").attr("stroke-width", 2);
-                    showTooltip(event, `${domain}<br>${bucket}<br>${latency.toFixed(0)}ms`);
+                    showTooltip(event, `${domain}\n${bucket}\n${latency.toFixed(0)}ms`);
                 })
                 .on("mouseout", function() {
                     d3.select(this).attr("stroke", "#1a1a1a").attr("stroke-width", 1);
@@ -299,7 +299,7 @@ function createRAGChart(containerId, data) {
         .attr("fill", (d, i) => i === 0 ? "#9C27B0" : "#2196F3")
         .on("mouseover", function(event, d) {
             d3.select(this).attr("fill", "#4CAF50");
-            showTooltip(event, `${d.category}<br>${d.count} documents`);
+            showTooltip(event, `${d.category}\n${d.count} documents`);
         })
         .on("mouseout", function(event, d) {
             const i = ragData.indexOf(d);
@@ -409,7 +409,7 @@ function createTimelineChart(containerId, data) {
         .attr("fill", "#4CAF50")
         .on("mouseover", function(event, d) {
             d3.select(this).attr("r", 6);
-            showTooltip(event, `${new Date(d.timestamp).toLocaleTimeString()}<br>${d.count} requests`);
+            showTooltip(event, `${new Date(d.timestamp).toLocaleTimeString()}\n${d.count} requests`);
         })
         .on("mouseout", function() {
             d3.select(this).attr("r", 4);
@@ -502,7 +502,7 @@ function createDomainPieChart(containerId, data) {
                     const [x, y] = arc.centroid(d);
                     return `translate(${x * 0.1},${y * 0.1})`;
                 });
-            showTooltip(event, `${d.data.domain}<br>${d.data.requests} requests (${((d.data.requests / d3.sum(data, dd => dd.requests)) * 100).toFixed(1)}%)`);
+            showTooltip(event, `${d.data.domain}\n${d.data.requests} requests (${((d.data.requests / d3.sum(data, dd => dd.requests)) * 100).toFixed(1)}%)`);
         })
         .on("mouseout", function() {
             d3.select(this)
@@ -539,14 +539,16 @@ function createDomainPieChart(containerId, data) {
 // TOOLTIP HELPERS
 // ============================================================================
 
-function showTooltip(event, html) {
+// Shows plain text: domain names come from other apps and must not become HTML.
+function showTooltip(event, text) {
     const tooltip = d3.select("body").selectAll(".d3-tooltip").data([null]);
 
     tooltip.enter()
         .append("div")
         .attr("class", "d3-tooltip")
         .merge(tooltip)
-        .html(html)
+        .text(text)
+        .style("white-space", "pre-line")
         .style("left", (event.pageX + 10) + "px")
         .style("top", (event.pageY - 10) + "px")
         .style("opacity", 1);

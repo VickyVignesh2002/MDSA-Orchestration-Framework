@@ -274,6 +274,7 @@ def test_tracked_requests_cannot_break_monitoring(monkeypatch, tmp_path):
             {"timestamp": "0001-01-01T00:00:00+14:00"},
             {"latency_ms": "slow"},
             {"latency_ms": "NaN"},
+            {"latency_ms": 1e308},
             {"domain": ["x"]},
             {"response_preview": 5},
         ):
