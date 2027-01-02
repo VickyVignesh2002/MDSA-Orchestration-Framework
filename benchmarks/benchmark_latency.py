@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 # Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 try:
     from mdsa import MDSA
@@ -39,7 +39,7 @@ except ImportError:
     MDSA = None
 
 
-def load_test_queries(file_path: str = "test_data/sample_queries.json") -> List[str]:
+def load_test_queries(file_path: str = "data/sample_queries.json") -> List[str]:
     """Load test queries from file."""
     query_file = Path(__file__).parent / file_path
 

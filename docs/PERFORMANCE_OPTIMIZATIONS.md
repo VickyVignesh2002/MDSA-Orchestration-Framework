@@ -241,7 +241,7 @@ self._track_to_dashboard({
 ## Testing & Verification
 
 ### Automated Tests
-Run: `python test_all_fixes.py`
+Run: `python scripts/manual_dashboard_check.py`
 
 Verifies:
 - ✅ Domain embedding cache code present

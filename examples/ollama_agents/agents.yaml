@@ -1,0 +1,77 @@
+agents:
+
+  # ── Medical domain ──────────────────────────────────────────────────────────
+  - name: medical_coder
+    domain: medical
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["icd10_lookup", "cpt_lookup"]
+    validators: ["medical_coding_validator"]
+    policy:
+      max_tokens: 256
+      temperature: 0.3
+    workflow:
+      priority: high
+      fallback: keyword_routing
+
+  - name: clinical_advisor
+    domain: medical
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["drug_interaction_check", "symptom_checker"]
+    validators: ["clinical_safety_validator"]
+    policy:
+      max_tokens: 512
+      temperature: 0.5
+      disclaimer: "Not a substitute for professional medical advice"
+    workflow:
+      priority: normal
+      fallback: keyword_routing
+
+  # ── Finance domain ───────────────────────────────────────────────────────────
+  - name: finance_analyst
+    domain: finance
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["expense_calculator", "tax_estimator"]
+    validators: ["finance_schema_validator"]
+    policy:
+      max_tokens: 512
+      temperature: 0.2
+    workflow:
+      priority: high
+      fallback: keyword_routing
+
+  - name: billing_agent
+    domain: finance
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["invoice_generator", "payment_tracker"]
+    validators: ["billing_validator"]
+    policy:
+      max_tokens: 256
+      temperature: 0.2
+    workflow:
+      priority: normal
+      fallback: keyword_routing
+
+  # ── IT Support domain ────────────────────────────────────────────────────────
+  - name: it_troubleshooter
+    domain: it_support
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["log_analyzer", "system_diagnostics"]
+    validators: ["it_response_validator"]
+    policy:
+      max_tokens: 512
+      temperature: 0.4
+    workflow:
+      priority: high
+      fallback: keyword_routing
+
+  - name: security_analyst
+    domain: it_support
+    model: "ollama://llama3.2:3b-instruct-q4_0"
+    tools: ["vulnerability_scanner", "access_log_checker"]
+    validators: ["security_policy_validator"]
+    policy:
+      max_tokens: 256
+      temperature: 0.1
+    workflow:
+      priority: critical
+      fallback: keyword_routing

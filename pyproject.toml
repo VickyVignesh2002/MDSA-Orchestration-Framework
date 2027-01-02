@@ -115,19 +115,6 @@ include-package-data = true
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["mdsa*"]
-exclude = [
-    "tests*",
-    "archive*",
-    "chatbot_app*",
-    "build*",
-    "dist*",
-    "configs*",
-    "data*",
-    "dashboard_output*",
-    "mdsa-framework-v1.0.2*",
-    "MDSA-v02 final*",
-    "Research Paper*",
-]
 
 # Black configuration
 [tool.black]

@@ -26,7 +26,7 @@ from pathlib import Path
 from collections import defaultdict
 from typing import List, Dict, Tuple
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 try:
     from mdsa import MDSA
@@ -37,7 +37,7 @@ except ImportError:
     MDSA = None
 
 
-def load_labeled_queries(file_path: str = "test_data/labeled_queries.json") -> List[Dict]:
+def load_labeled_queries(file_path: str = "data/labeled_queries.json") -> List[Dict]:
     """Load labeled test queries with ground-truth domains."""
     query_file = Path(__file__).parent / file_path
 

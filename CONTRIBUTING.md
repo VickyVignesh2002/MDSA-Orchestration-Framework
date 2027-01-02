@@ -112,7 +112,7 @@ cp .env.example .env
 
 ```bash
 # Run the test suite
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 
 # Start the dashboard
 python mdsa/ui/dashboard/app.py
@@ -151,7 +151,7 @@ git checkout -b feature/your-feature-name
 
 ```bash
 # Run all tests
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 
 # Test specific components
 python -m pytest tests/test_router.py

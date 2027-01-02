@@ -118,7 +118,7 @@ pip install .
 python -c "from mdsa import TinyBERTOrchestrator; print('Success!')"
 
 # Run automated tests
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 ```
 
 ---
@@ -250,7 +250,7 @@ print(f"Response: {result['response']}")
 
 ```bash
 # Run all tests
-python test_all_fixes.py
+python scripts/manual_dashboard_check.py
 
 # Expected output:
 # ✓ 9+ tests passed

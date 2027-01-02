@@ -27,38 +27,16 @@ include examples/*/requirements.txt
 # Tests
 recursive-include tests *.py
 
-# Exclude Development Files
-exclude test_*.py
-exclude manual_test*.py
-global-exclude **/PHASE_*.md
-global-exclude **/SESSION_*.md
-global-exclude **/BUGS_*.md
-global-exclude **/FIXES_*.md
-
-# Exclude Directories
-prune archive
-prune chatbot_app
-prune Manual*
-prune mdsa-framework-v1.0.2
-prune MDSA-v02*
-prune Research*
-prune chroma_db
-prune dashboard_output
-prune htmlcov
-prune __pycache__
-prune .claude
+# Not shipped
+prune benchmarks
 prune data
 prune build
 prune dist
-prune .pytest_cache
-prune .mypy_cache
-prune .ruff_cache
-prune .tox
 prune .git
-prune examples/*/.venv
-prune examples/*/venv
-prune */.venv
-prune */venv
+prune .claude
+prune .kilo
+prune .remember
+prune .pytest_cache
 
 # Exclude Generated/Cache Files
 recursive-exclude * __pycache__

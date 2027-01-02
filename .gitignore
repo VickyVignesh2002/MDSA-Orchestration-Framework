@@ -1,129 +1,75 @@
-# ============================================
-# MDSA Framework - GitHub Publication .gitignore
-# Version: 1.0.0
-# ============================================
-
-# ====================
 # Python
-# ====================
 __pycache__/
 *.py[cod]
-*$py.class
 *.so
-.Python
 build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
+/dist/
 *.egg-info/
-.installed.cfg
 *.egg
-MANIFEST
+*.whl
+*.tar.gz
 
-# ====================
-# Virtual Environments
-# ====================
-venv/
-ENV/
-env/
+# Virtual environments
 .venv/
-**/.venv/
-**/venv/
-**/env/
-**/ENV/
+venv/
+env/
 
-# ====================
-# IDEs
-# ====================
+# IDE, OS and local tools
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
 .DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+.claude/
+.kilo/
+.remember/
+nul
 
-# ====================
-# Testing
-# ====================
+# Test, coverage and type-check output
 .pytest_cache/
-**/.pytest_cache/
-.coverage
-htmlcov/
-**/ htmlcov/
-.tox/
-.nox/
-coverage.xml
-*.cover
-.hypothesis/
-
-# Test Output Files
-test_results.json
-chatbot_metrics.json
-**/chatbot_metrics.json
-session_*.json
-session_*.html
-
-# ====================
-# Type Checking
-# ====================
 .mypy_cache/
-.dmypy.json
-dmypy.json
-.pyre/
-.pytype/
+.ruff_cache/
+.hypothesis/
+.tox/
+.coverage
+coverage.xml
+htmlcov/
 
-# ====================
-# Jupyter Notebook
-# ====================
-.ipynb_checkpoints
-
-# ====================
-# Logs
-# ====================
-*.log
-logs/
-*.log.*
-
-# ====================
-# Environment & Secrets
-# ====================
+# Secrets (keep the .env.example templates)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 secrets/
 credentials/
 *.key
 *.pem
 *.crt
-api_keys.txt
+users.json
 
-# Keep .env.example files (templates)
-!.env.example
-!**/.env.example
-
-# ====================
-# Claude AI Assistant
-# ====================
-.claude/
-**/.claude/
-
-# ====================
-# MDSA-Specific
-# ====================
-
-# Model Cache & Downloaded Models
+# Logs, databases and runtime data
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*_audit.jsonl
 .mdsa/
-*.mdsa/
-models/downloaded/
+/data/
+examples/*/data/
+chroma_db/
+vector_db/
+rag_stores/
+dashboard_output/
+chatbot_metrics.json
+session_*.json
+session_*.html
+
+# Uploaded documents must not enter the repository
+examples/*/knowledge_base/global/
+examples/*/knowledge_base/local/
+
+# Model files
 *.bin
 *.safetensors
 *.pt
@@ -131,180 +77,17 @@ models/downloaded/
 *.ckpt
 *.onnx
 *.gguf
-*.ggml
-*.h5
-*.hdf5
+*.pkl
+*.joblib
 
-# RAG Vector Stores
-rag_stores/
-*.chroma/
-chroma_db/
-**/chroma_db/
-vector_db/
-**/vector_db/
-
-# Knowledge Base Data (auto-generated embeddings)
-chatbot_app/knowledge_base/
-**/knowledge_base/chroma_db/
-examples/*/knowledge_base/chroma_db/
-
-# Configuration Overrides (keep templates)
-configs/local_*.yaml
-configs/override_*.yaml
-!configs/templates/
-
-# Dashboard Data
-dashboard_output/
-**/dashboard_output/
-mdsa/ui/users.json
-
-# Monitoring Data
-prometheus_data/
-grafana_data/
-
-# ====================
-# Development & Archive Files
-# ====================
-
-# Archive Directory (development logs)
-archive/
-
-# Legacy Chatbot Application (moved to examples/)
-chatbot_app/
-
-# Research Paper (unpublished, private)
-Research Paper/
-
-# Manual Test Files (development only)
-Manual Test/
-
-# Release Packages (should not be in repo)
-mdsa-framework-v*/
-MDSA-v02 final/**/__pycache__/
-MDSA-v02 final/**/.pytest_cache/
-MDSA-v02 final/**/.venv/
-MDSA-v02 final/**/chroma_db/
-MDSA-v02 final/**/dashboard_output/
-MDSA-v02 final/**/chatbot_metrics.json
-MDSA-v02 final/**/data/
-
-# Manual Test Files (keep only test_all_fixes.py)
-test_*.py
-!test_all_fixes.py
-!tests/test_*.py
-manual_test*.py
-test_chatbot.py
-test_cloud*.py
-test_concurrent*.py
-test_gpt*.py
-test_integration_phase*.py
-test_mdsa_comprehensive.py
-test_memory_stress.py
-test_ollama*.py
-test_phase*.py
-test_rag*.py
-test_ui_manual.py
-
-# Development Documentation (keep only production docs)
-**/PHASE_*.md
-**/SESSION_*.md
-**/BUGS_*.md
-**/CRITICAL_*.md
-**/FIXES_*.md
-**/COMPLETE_*.md
-**/IMPLEMENTATION_*.md
-**/MANUAL_*.md
-**/TEST_*.md
-**/DASHBOARD_*.md
-**/DYNAMIC_*.md
-**/END_TO_END_*.md
-**/MODEL_*.md
-**/NEXT_STEPS_*.md
-**/PHI2_*.md
-**/PRODUCTION_MASTER_*.md
-**/PROJECT_*.md
-**/QUICK_START_*.md
-**/RAG_*.md
-**/RUN_*.md
-**/DEPLOYMENT_GUIDE_*.md
-**/PERFORMANCE_FIXES_*.md
-
-# Keep important documentation
-!README.md
-!CHANGELOG.md
-!CONTRIBUTING.md
-!LICENSE
-!RELEASE_*.md
-!docs/**/*.md
-!examples/**/*.md
-
-# ====================
-# Temporary Files
-# ====================
+# Temporary files
 tmp/
 temp/
 *.tmp
 *.bak
-*.backup
 
-# ====================
-# OS-Specific
-# ====================
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-.Spotlight-V100
-.Trashes
-nul
-
-# ====================
-# Database Files
-# ====================
-*.db
-*.sqlite
-*.sqlite3
-
-# ====================
-# Build Artifacts
-# ====================
-*.whl
-*.tar.gz
-*.pkl
-*.pickle
-*.joblib
-
-# ====================
-# Editor Backups
-# ====================
-*~
-*.bak
-*.backup
-
-# ====================
-# Examples - Exclude Generated/Sensitive Files
-# ====================
-examples/*/.venv/
-examples/*/__pycache__/
-examples/*/knowledge_base/chroma_db/
-examples/*/*.log
-examples/*/.env
-examples/*/vector_db/
-
-# Keep example documentation and code
-!examples/*/README.md
-!examples/*/QUICKSTART.md
-!examples/*/DEPLOYMENT.md
-!examples/*/.env.example
-!examples/*/requirements.txt
-!examples/*/app/
-!examples/*/domains/
-!examples/*/workflows/
-!examples/*/knowledge_base/*.txt
-!examples/*/knowledge_base/*.md
-!examples/*/knowledge_base/*.pdf
-
-# ====================
-# Data Directory
-# ====================
-data/
+# Private material belongs outside this repository
+/Research Paper/
+/research/
+/_archive/
+/archive/

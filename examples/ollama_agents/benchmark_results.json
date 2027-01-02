@@ -1,0 +1,440 @@
+{
+  "config": {
+    "confidence_threshold": 0.3,
+    "total_queries": 45
+  },
+  "overall": {
+    "accuracy_pct": 100.0,
+    "correct": 45,
+    "total": 45,
+    "median_ms": 7.61,
+    "mean_ms": 7.675
+  },
+  "per_domain": {
+    "medical": {
+      "accuracy_pct": 100.0,
+      "correct": 15,
+      "total": 15,
+      "median_ms": 7.61
+    },
+    "finance": {
+      "accuracy_pct": 100.0,
+      "correct": 15,
+      "total": 15,
+      "median_ms": 7.403
+    },
+    "it_support": {
+      "accuracy_pct": 100.0,
+      "correct": 15,
+      "total": 15,
+      "median_ms": 7.607
+    }
+  },
+  "queries": [
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.91,
+      "query": "What ICD-10 code applies to type 2 diabetes?"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 6.82,
+      "query": "Patient reports severe headache and blurred vision"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.44,
+      "query": "Recommend first-line treatment for hypertension"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 6.96,
+      "query": "What CPT code covers an office visit at level 3?"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.5,
+      "status": "success",
+      "latency_ms": 7.43,
+      "query": "Prescribe dosage for amoxicillin for strep throat"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.96,
+      "query": "Symptoms of appendicitis in a child"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.88,
+      "query": "ICD-10 for acute myocardial infarction"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.45,
+      "query": "What is the clinical pathway for chest pain triage?"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 8.35,
+      "query": "Drug interaction between warfarin and aspirin"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.48,
+      "query": "Diagnosis code for seasonal allergic rhinitis"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.5,
+      "status": "success",
+      "latency_ms": 8.05,
+      "query": "Post-operative care instructions after knee replacement"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.61,
+      "query": "CPT code for echocardiogram with Doppler"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.6,
+      "query": "Signs of diabetic neuropathy in patient history"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 7.71,
+      "query": "Recommended vaccine schedule for adults over 60"
+    },
+    {
+      "label": "medical",
+      "domain": "medical",
+      "correct": true,
+      "confidence": 0.0588,
+      "status": "escalated",
+      "latency_ms": 8.87,
+      "query": "Treatment protocol for community-acquired pneumonia"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 8.49,
+      "query": "Generate an invoice for Q2 software licensing"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 7.82,
+      "query": "Calculate tax liability on 85000 net revenue"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 6.86,
+      "query": "Monthly expense report shows unexpected budget overrun"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 7.2,
+      "query": "What is the break-even point for our product launch?"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 6.84,
+      "query": "Outstanding payment from client is 60 days overdue"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 7.89,
+      "query": "Summarise profit and loss for the current quarter"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 7.35,
+      "query": "How do we account for depreciation on office equipment?"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 7.4,
+      "query": "Audit trail shows discrepancy in accounts payable"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 7.17,
+      "query": "What documents are needed for a tax audit?"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.1111,
+      "status": "escalated",
+      "latency_ms": 8.25,
+      "query": "Revenue forecast for next fiscal year"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 8.16,
+      "query": "Cost of goods sold calculation for last month"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.037,
+      "status": "escalated",
+      "latency_ms": 7.26,
+      "query": "Invoice reconciliation between PO and delivery"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.0741,
+      "status": "escalated",
+      "latency_ms": 6.92,
+      "query": "Capital expenditure approval for server hardware"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.1481,
+      "status": "escalated",
+      "latency_ms": 9.15,
+      "query": "Financial risk assessment for new vendor contract"
+    },
+    {
+      "label": "finance",
+      "domain": "finance",
+      "correct": true,
+      "confidence": 0.1481,
+      "status": "escalated",
+      "latency_ms": 8.94,
+      "query": "Year-end closing entries for accrued expenses"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 8.27,
+      "query": "Server returns 502 Bad Gateway on all requests"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.1154,
+      "status": "escalated",
+      "latency_ms": 7.63,
+      "query": "SSL certificate expired on our login portal"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 8.41,
+      "query": "Application crashes with null pointer exception on startup"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0769,
+      "status": "escalated",
+      "latency_ms": 7.61,
+      "query": "Network latency spiked to 800ms between data centres"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.41,
+      "query": "User cannot log in after password reset"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.1154,
+      "status": "escalated",
+      "latency_ms": 7.14,
+      "query": "Disk usage at 98 percent on production database server"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.73,
+      "query": "How to configure nginx as a reverse proxy?"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 6.96,
+      "query": "Memory leak detected in Python service after 48 hours"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.75,
+      "query": "Docker container exits immediately with code 137"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0769,
+      "status": "escalated",
+      "latency_ms": 7.28,
+      "query": "Unauthorised access attempt from IP 192.168.1.50"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.3,
+      "query": "How to rotate API keys without service downtime?"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.39,
+      "query": "CPU usage at 100 percent during batch job execution"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0769,
+      "status": "escalated",
+      "latency_ms": 8.0,
+      "query": "Git merge conflict blocking release pipeline"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.0385,
+      "status": "escalated",
+      "latency_ms": 7.43,
+      "query": "Database connection pool exhausted under load"
+    },
+    {
+      "label": "it_support",
+      "domain": "it_support",
+      "correct": true,
+      "confidence": 0.1154,
+      "status": "escalated",
+      "latency_ms": 7.83,
+      "query": "How to set up LDAP authentication for the internal portal?"
+    }
+  ]
+}
