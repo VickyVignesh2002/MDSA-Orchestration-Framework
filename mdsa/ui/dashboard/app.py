@@ -51,7 +51,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.requests import HTTPConnection, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 import uvicorn
 
 # Add project root to path (mdsa/ui/dashboard/app.py -> project_root)
@@ -249,6 +249,26 @@ class MCPRegisterRequest(BaseModel):
     auth_type: str = "none"
     timeout_seconds: int = 3
     metadata: Optional[Dict[str, Any]] = None
+
+
+class TrackedRequest(BaseModel):
+    """A request reported by a registered app. Bad values would break the monitor page."""
+    timestamp: datetime = Field(default_factory=datetime.now)
+    query: str = ""
+    domain: str = "unknown"
+    status: str = "unknown"
+    latency_ms: float = Field(default=0, ge=0, allow_inf_nan=False)
+    response_preview: str = ""
+    app_id: str = "unknown"
+
+    @field_validator("timestamp")
+    @classmethod
+    def _to_local_time(cls, value: datetime) -> datetime:
+        """Use naive local time, like the dashboard's own records."""
+        try:
+            return value.astimezone().replace(tzinfo=None) if value.tzinfo else value
+        except (OverflowError, OSError) as e:
+            raise ValueError("timestamp is out of range") from e
 
 
 class RagQueryRequest(BaseModel):
@@ -2283,7 +2303,7 @@ async def get_requests(limit: int = 100):
 
 
 @app.post("/api/requests/track", dependencies=[Depends(require_service_access)])
-async def track_request(tracking_data: Dict):
+async def track_request(tracking_data: TrackedRequest):
     """
     Receive request tracking data from registered applications.
 
@@ -2291,35 +2311,24 @@ async def track_request(tracking_data: Dict):
     their request data to the dashboard for centralized monitoring.
 
     Args:
-        tracking_data: Dictionary containing request metadata
+        tracking_data: Request metadata; invalid values are rejected with 422
 
     Returns:
         Status confirmation
     """
-    global request_history
+    request_history.append({
+        **tracking_data.model_dump(),
+        "timestamp": tracking_data.timestamp.isoformat(),
+        "response_preview": tracking_data.response_preview[:100],
+    })
 
-    try:
-        request_history.append({
-            "timestamp": tracking_data.get("timestamp", datetime.now().isoformat()),
-            "query": tracking_data.get("query", ""),
-            "domain": tracking_data.get("domain", "unknown"),
-            "status": tracking_data.get("status", "unknown"),
-            "latency_ms": tracking_data.get("latency_ms", 0),
-            "response_preview": tracking_data.get("response_preview", "")[:100],
-            "app_id": tracking_data.get("app_id", "unknown")
-        })
+    # Limit history size to prevent memory issues
+    if len(request_history) > 1000:
+        request_history.pop(0)
 
-        # Limit history size to prevent memory issues
-        if len(request_history) > 1000:
-            request_history.pop(0)
+    logger.debug(f"[Track] Received request from {tracking_data.app_id}: query length={len(tracking_data.query)}")
 
-        logger.debug(f"[Track] Received request from {tracking_data.get('app_id')}: {tracking_data.get('query', '')[:50]}")
-
-        return {"status": "tracked", "history_size": len(request_history)}
-
-    except Exception as e:
-        logger.error(f"Failed to track request: {e}")
-        raise HTTPException(status_code=500, detail=f"Tracking failed: {str(e)}")
+    return {"status": "tracked", "history_size": len(request_history)}
 
 
 @app.post("/api/query")

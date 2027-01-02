@@ -260,3 +260,31 @@ def test_model_page_escapes_domain_text_inside_script(monkeypatch, tmp_path):
         assert page.status_code == 200
         assert payload not in page.text
         assert "alert(1)" in page.text  # the name still reaches the page, escaped
+
+
+def test_tracked_requests_cannot_break_monitoring(monkeypatch, tmp_path):
+    """Apps report their own requests, so a bad record must be refused, not stored."""
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+    monkeypatch.setenv("MDSA_SERVICE_KEY", "service-key")
+    key = {"X-MDSA-Service-Key": "service-key"}
+
+    with TestClient(dashboard_app.app) as client:
+        for bad in (
+            {"timestamp": "not a date"},
+            {"timestamp": "0001-01-01T00:00:00+14:00"},
+            {"latency_ms": "slow"},
+            {"latency_ms": "NaN"},
+            {"domain": ["x"]},
+            {"response_preview": 5},
+        ):
+            assert client.post("/api/requests/track", json=bad, headers=key).status_code == 422, bad
+
+        for good in ({}, {"timestamp": "2026-01-02T10:00:00"}, {"timestamp": "2026-01-02T10:00:00Z", "latency_ms": 5}):
+            assert client.post("/api/requests/track", json=good, headers=key).status_code == 200, good
+
+        assert dashboard_app.get_current_metrics()["requests"]["total"] == 3
+        assert all("+" not in r["timestamp"] and "Z" not in r["timestamp"] for r in dashboard_app.request_history)
+        client.post("/api/auth/login", json={"username": "admin", "password": "TestPass123!"})
+        assert client.get("/api/visualization-data").status_code == 200
+        with client.websocket_connect("/ws/metrics") as feed:
+            assert feed.receive_json()["requests"] == {"total": 3, "recent": 1}
