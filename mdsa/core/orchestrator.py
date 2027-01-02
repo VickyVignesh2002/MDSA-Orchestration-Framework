@@ -6,6 +6,7 @@ Main orchestration engine coordinating intent routing, state management, and exe
 
 import logging
 import os
+import secrets
 import time
 import json
 from pathlib import Path
@@ -559,7 +560,7 @@ class TinyBERTOrchestrator:
             >>> print(result['metadata']['domain'])
         """
         start_time = time.perf_counter()
-        correlation_id = f"req_{int(time.time() * 1000)}"
+        correlation_id = f"req_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
         context = context or {}
         actor = str(context.get("actor") or context.get("user_id") or "system")
 

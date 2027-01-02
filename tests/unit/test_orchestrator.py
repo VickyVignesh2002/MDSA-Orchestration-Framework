@@ -233,16 +233,11 @@ class TestTinyBERTOrchestrator(unittest.TestCase):
         self.assertGreater(len(messages_received), 0)
 
     def test_correlation_id_generation(self):
-        """Test unique correlation IDs are generated."""
+        """Requests get different correlation IDs, even in the same millisecond."""
         self.orchestrator.register_domain("finance", "Finance", ["money"])
-
-        result1 = self.orchestrator.process_request("Query 1")
-        result2 = self.orchestrator.process_request("Query 2")
-
-        corr_id1 = result1['metadata']['correlation_id']
-        corr_id2 = result2['metadata']['correlation_id']
-
-        self.assertNotEqual(corr_id1, corr_id2)
+        with patch("mdsa.core.orchestrator.time.time", return_value=1.0):
+            ids = {self.orchestrator.process_request("Query")["metadata"]["correlation_id"] for _ in range(20)}
+        self.assertEqual(len(ids), 20)
 
     def test_process_request_with_context(self):
         """Test processing request with context parameter."""

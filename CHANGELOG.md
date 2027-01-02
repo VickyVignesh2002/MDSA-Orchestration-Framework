@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboard shows the signed-in user, the domain names and models, and the running version.
 - The dashboard works with current FastAPI and Starlette releases, where every page failed with "unhashable type: 'dict'". It now needs FastAPI 0.108 or later.
 - Searches of the shared documents are counted when ChromaDB is used.
+- Requests that arrive in the same millisecond no longer share a correlation ID.
 - Latency is measured with the precise timer. On Windows a fast request could show as 0 ms.
 - The model cache removes the least recently used model even when several were used at the same clock reading.
 - The README quick start raised `KeyError: 'domain'`.
