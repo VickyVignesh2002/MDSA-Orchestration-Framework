@@ -307,6 +307,18 @@ def require_admin_access(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Privileged role required")
 
 
+def _without_documents(result: Dict[str, Any], user: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Return a query result with the retrieved documents removed unless the user is an admin.
+
+    Returns a copy, so the cached result keeps its documents. The answer itself can still
+    draw on, or quote, the knowledge base.
+    """
+    if user and secure_has_required_role(user.get("role", ""), "admin"):
+        return result
+    return {key: value for key, value in result.items() if key != "rag_context"}
+
+
 def _has_service_key(request: Request) -> bool:
     """Return True when a registered application sent the key in MDSA_SERVICE_KEY."""
     expected = os.getenv("MDSA_SERVICE_KEY", "")
@@ -2327,7 +2339,7 @@ async def process_query(request: Request, query_request: QueryRequest):
         cached["domain"] = cached_domain
         cached["metadata"] = metadata
         logger.info(f"[Cache Hit] Returning cached response for query: {query_request.query[:50]}...")
-        return cached
+        return _without_documents(cached, _get_request_user(request))
 
     start_time = datetime.now()
 
@@ -2381,7 +2393,7 @@ async def process_query(request: Request, query_request: QueryRequest):
             },
         )
 
-        return result
+        return _without_documents(result, user)
 
     except Exception as e:
         user = _get_request_user(request)

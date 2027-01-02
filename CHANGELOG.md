@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Action needed:** applications that report to the dashboard or query its knowledge base must send the `X-MDSA-Service-Key` header, matching `MDSA_SERVICE_KEY` in the dashboard's environment.
 - **Action needed:** `POST /api/rag/query` takes a JSON body instead of URL parameters, so query text stays out of access logs. `top_k` is limited to 20.
+- `/api/query` returns the retrieved documents (`rag_context`) only to admins.
 - TinyBERT is no longer disabled on Python 3.13 and later, so routing behaves the same on every Python version. First use downloads about 290 MB. Keyword routing was more accurate in our benchmark; set `MDSA_DISABLE_TINYBERT=1` to use it. `MDSA_FORCE_TINYBERT` no longer has any effect.
 - Keyword confidence now reflects how clearly one domain matched: 0.9 for a single matching domain, 0.7 for a majority, 0.5 for a tie, 0.0 for no match. With the default threshold of 0.85, clear matches are answered and the rest are escalated. In 2.1.0 every query in our medical test set was escalated.
 - In keyword routing, the catch-all `general` domain is chosen only when no specific domain matches.

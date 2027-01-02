@@ -188,3 +188,32 @@ def test_rag_search_takes_its_query_from_the_body(monkeypatch, tmp_path):
             assert client.post("/api/rag/query", json=body, headers=key).status_code == 422
         found = client.post("/api/rag/query", json={"query": "x", "domain_id": "d"}, headers=key)
         assert found.status_code in (200, 503)
+
+
+def test_query_returns_retrieved_documents_only_to_admins(monkeypatch, tmp_path):
+    dashboard_app = _load_dashboard_app(monkeypatch, tmp_path)
+
+    class DummyOrchestrator:
+        def process_request(self, query, context=None):
+            return {
+                "status": "success",
+                "response": "answer",
+                "metadata": {"domain": "finance"},
+                "rag_context": [{"content": "internal document"}],
+            }
+
+    role = {}
+    monkeypatch.setattr(
+        dashboard_app, "secure_get_current_user", lambda token, db: {"username": "u", **role}
+    )
+    with TestClient(dashboard_app.app) as client:
+        dashboard_app.mdsa_orchestrator = DummyOrchestrator()
+        dashboard_app.response_cache.clear()
+        # Viewer first (fresh), then admin and viewer again (both from the cache).
+        for name, sees_documents in (("viewer", False), ("admin", True), ("viewer", False)):
+            role["role"] = name
+            reply = client.post(
+                "/api/query", json={"query": "q"}, headers={"Authorization": "Bearer any"}
+            ).json()
+            assert reply["response"] == "answer"
+            assert ("rag_context" in reply) is sees_documents
